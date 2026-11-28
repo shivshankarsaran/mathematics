@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MSc Shelf</title>
+  <meta name="description" content="Study companion for MSc first year: notes, question papers, timetable, planner and focus timer.">
+  <meta name="theme-color" content="#eef0fc">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="MSc Shelf">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Runs before the page paints: saved theme, and catching the install event early
+    try { var t = localStorage.getItem("shelf-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault(); window.__installEvent = e; window.dispatchEvent(new Event("installready"));
+    });
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="app">
+    <aside class="nav">
+      <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="36" height="36"><span data-site-name>MSc Shelf</span></a>
+      <nav class="tabs" aria-label="Main">
+        <a href="#home" data-tab="home"><span data-icon="home"></span><span>Home</span></a>
+        <a href="#library" data-tab="library"><span data-icon="library"></span><span>Library</span></a>
+        <a href="#planner" data-tab="planner"><span data-icon="planner"></span><span>Planner</span></a>
+        <a href="#focus" data-tab="focus"><span data-icon="focus"></span><span>Focus</span><i class="live" id="liveDot" hidden></i></a>
+        <a href="#profile" data-tab="profile"><span data-icon="user"></span><span>Profile</span></a>
+      </nav>
+      <div class="nav-foot">
+        <button type="button" class="btn btn-solid" data-install hidden><span data-icon="install"></span><span>Install app</span></button>
+        <button type="button" class="btn btn-quiet" data-theme-toggle><span class="theme-icon"></span><span>Theme</span></button>
+      </div>
+    </aside>
+
+    <div class="page">
+      <header class="topbar">
+        <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="34" height="34"><span data-site-name>MSc Shelf</span></a>
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" data-install hidden aria-label="Install app"><span data-icon="install"></span></button>
+          <button type="button" class="icon-btn theme-icon" data-theme-toggle aria-label="Switch between light and dark mode"></button>
+        </div>
+      </header>
+
+      <p class="demo-note" id="demoNote" hidden>These are sample subjects, classes and dates. Edit <b>data.js</b> and set <b>demo</b> to false.</p>
+
+      <main id="main" tabindex="-1">
+        <!-- Home -->
+        <section class="view" data-view="home" aria-labelledby="greeting">
+          <div class="sky" id="sky">
+            <div class="sky-art" id="skyArt" aria-hidden="true"></div>
+            <div class="sky-content">
+              <p class="sky-date" id="skyDate"></p>
+              <h1 id="greeting">Hello</h1>
+              <p class="sky-line" id="skyLine"></p>
+              <div class="sky-actions">
+                <button type="button" class="btn btn-light" id="findBtn"><span data-icon="search"></span>Find a file</button>
+                <a class="btn btn-glass" href="#focus"><span data-icon="play"></span>Start focusing</a>
+              </div>
+              <a class="name-btn" id="profileLink" href="#profile">Edit profile</a>
+            </div>
+          </div>
+
+          <div class="board">
+            <section class="block area-today" aria-labelledby="hToday">
+              <div class="block-head"><h2 id="hToday">Today's classes</h2><a href="#planner">Full week</a></div>
+              <div id="today"></div>
+            </section>
+            <section class="block area-exams" aria-labelledby="hExams">
+              <div class="block-head"><h2 id="hExams">Exam countdown</h2><a href="#planner">Add a date</a></div>
+              <div id="homeExams"></div>
+            </section>
+            <section class="block area-shelf" aria-labelledby="hShelf">
+              <div class="block-head"><h2 id="hShelf">Your shelf</h2><p id="shelfNote"></p></div>
+              <div class="shelves" id="shelves"></div>
+            </section>
+            <section class="block area-recent" aria-labelledby="hRecent">
+              <div class="block-head"><h2 id="hRecent">Continue studying</h2><a href="#library">All files</a></div>
+              <div id="recents"></div>
+            </section>
+            <section class="block area-progress" aria-labelledby="hProgress">
+              <div class="block-head"><h2 id="hProgress">Your progress</h2></div>
+              <div id="progress"></div>
+            </section>
+            <section class="block area-notices" id="noticeBlock" aria-labelledby="hNotices">
+              <div class="block-head"><h2 id="hNotices">Notice board</h2></div>
+              <div class="notices" id="notices"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Library -->
+        <section class="view" data-view="library" aria-labelledby="hLibrary" hidden>
+          <header class="view-head">
+            <h1 id="hLibrary">Library</h1>
+            <a class="btn btn-quiet" id="mainFolder" target="_blank" rel="noopener" hidden>Open full Drive</a>
+          </header>
+          <div class="toolbar">
+            <label class="search">
+              <span class="sr-only">Search files</span>
+              <span data-icon="search"></span>
+              <input id="search" type="search" placeholder="Search title, subject or type" autocomplete="off" enterkeyhint="search">
+              <kbd aria-hidden="true">/</kbd>
+            </label>
+            <div class="segmented" id="semFilter" role="group" aria-label="Semester"></div>
+          </div>
+          <div class="chips scroller" id="typeFilter" role="group" aria-label="File type"></div>
+          <div class="rail scroller" id="subjectRail" role="group" aria-label="Subject"></div>
+          <div id="subjectPanel"></div>
+          <p class="notice" id="notice" role="status" hidden></p>
+          <p class="count" id="count" aria-live="polite"></p>
+          <div id="list"></div>
+        </section>
+
+        <!-- Planner -->
+        <section class="view" data-view="planner" aria-labelledby="hPlanner" hidden>
+          <header class="view-head"><h1 id="hPlanner">Planner</h1><p>Your tasks and dates are saved on this device only.</p></header>
+          <div class="planner-grid">
+            <section class="block" aria-labelledby="hTasks">
+              <div class="block-head"><h2 id="hTasks">To do</h2><button type="button" class="link-btn" id="clearDone" hidden>Remove finished</button></div>
+              <form class="form" id="taskForm">
+                <input name="text" required maxlength="140" placeholder="e.g. Finish assignment 2" aria-label="Task">
+                <div class="form-row">
+                  <select name="subject" aria-label="Subject (optional)" data-subjects></select>
+                  <input type="date" name="due" aria-label="Due date (optional)">
+                  <button class="btn btn-solid"><span data-icon="plus"></span>Add task</button>
+                </div>
+              </form>
+              <div id="tasks"></div>
+            </section>
+            <section class="block" aria-labelledby="hDates">
+              <div class="block-head"><h2 id="hDates">Exams and deadlines</h2></div>
+              <form class="form" id="examForm">
+                <input name="title" required maxlength="80" placeholder="e.g. Topology internal test" aria-label="Exam or deadline name">
+                <div class="form-row">
+                  <input type="date" name="date" required aria-label="Date">
+                  <button class="btn btn-solid"><span data-icon="plus"></span>Add date</button>
+                </div>
+              </form>
+              <div id="plannerExams"></div>
+            </section>
+          </div>
+          <section class="block" aria-labelledby="hWeek">
+            <div class="block-head"><h2 id="hWeek">Weekly timetable</h2></div>
+            <div class="day-tabs scroller" id="dayTabs" role="group" aria-label="Day"></div>
+            <div class="week" id="week"></div>
+            <p class="note" id="weekNote"></p>
+          </section>
+        </section>
+
+        <!-- Focus -->
+        <section class="view" data-view="focus" aria-labelledby="hFocus" hidden>
+          <header class="view-head"><h1 id="hFocus">Focus</h1><p>Study in short rounds. Finished rounds are counted.</p></header>
+          <div class="focus-grid">
+            <div class="timer" id="timer">
+              <div class="segmented" id="presets" role="group" aria-label="Round length"></div>
+              <div class="dial">
+                <svg viewBox="0 0 240 240" aria-hidden="true">
+                  <circle class="dial-track" cx="120" cy="120" r="106"/>
+                  <circle class="dial-fill" id="dialFill" cx="120" cy="120" r="106" pathLength="100"/>
+                </svg>
+                <div><p class="dial-time" id="dialTime" role="timer">25:00</p><p id="dialMode">Focus</p></div>
+              </div>
+              <label class="timer-subject">Studying <select id="focusSubject" data-subjects></select></label>
+              <div class="timer-actions">
+                <button type="button" class="round" id="resetBtn" aria-label="Reset"><span data-icon="reset"></span></button>
+                <button type="button" class="btn btn-light btn-big" id="startBtn">Start</button>
+                <button type="button" class="round" id="skipBtn" aria-label="Skip to the next round"><span data-icon="skip"></span></button>
+              </div>
+            </div>
+            <section class="block" aria-labelledby="hStats">
+              <div class="block-head"><h2 id="hStats">Your study time</h2></div>
+              <div id="focusStats"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Profile -->
+        <section class="view" data-view="profile" aria-labelledby="hProfile" hidden>
+          <header class="view-head"><h1 id="hProfile">Profile</h1><p>Saved on this device. No account or password.</p></header>
+          <div class="profile-grid">
+            <div class="id-card" id="idCard"></div>
+            <section class="block" aria-labelledby="hDetails">
+              <h2 class="sr-only" id="hDetails">Your details</h2>
+              <form class="card" id="profileForm">
+                <label class="field">Your name <input name="name" maxlength="24" autocomplete="given-name" enterkeyhint="done"></label>
+                <fieldset><legend>Current semester</legend><div class="radios" data-semesters></div></fieldset>
+              </form>
+            </section>
+            <section class="block wide" aria-labelledby="hPapers">
+              <div class="block-head"><h2 id="hPapers">Your papers</h2><p>Core papers are fixed. Changes save automatically.</p></div>
+              <div class="paper-cards" id="profilePapers"></div>
+            </section>
+            <section class="block wide" aria-labelledby="hData">
+              <div class="block-head"><h2 id="hData">Your data</h2></div>
+              <div class="card">
+                <p id="storageNote"></p>
+                <p class="note">A backup file holds your profile, progress, tasks and study time. Use it to move to another phone or computer.</p>
+                <div class="form-row">
+                  <button type="button" class="btn btn-solid" id="backupBtn"><span data-icon="download"></span>Save backup</button>
+                  <label class="btn btn-quiet">Restore backup<input class="sr-only" type="file" accept=".json,application/json" data-restore></label>
+                  <button type="button" class="btn btn-danger" id="eraseBtn"><span data-icon="trash"></span>Erase my data</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <footer class="footer">
+        <p id="footerBy"></p>
+        <p>Files open from Google Drive. If one asks you to request access, tell the person who shared this app.</p>
+      </footer>
+    </div>
+  </div>
+
+  <dialog class="viewer" id="viewer" aria-labelledby="viewerTitle">
+    <div class="viewer-head">
+      <h2 id="viewerTitle"></h2>
+      <div class="viewer-actions">
+        <a class="btn btn-quiet" id="viewerOpen" target="_blank" rel="noopener">Open in Drive</a>
+        <a class="btn btn-solid" id="viewerDownload" target="_blank" rel="noopener">Download</a>
+        <button class="icon-btn" id="viewerClose" type="button" aria-label="Close preview"><span data-icon="close"></span></button>
+      </div>
+    </div>
+    <div class="viewer-body" id="viewerBody"></div>
+  </dialog>
+
+  <dialog class="setup" id="setup" aria-labelledby="setupTitle">
+    <form id="setupForm" novalidate>
+      <header class="setup-head">
+        <img src="icons/icon.svg" alt="" width="52" height="52">
+        <h2 id="setupTitle" tabindex="-1">Welcome</h2>
+        <p id="setupStep"></p>
+      </header>
+      <div class="setup-body">
+        <div class="setup-step" data-step="1">
+          <div class="ios-tip" id="iosTip" hidden>
+            <p><b>On iPhone or iPad?</b> Add this app to your Home Screen first, then set up your profile inside it. The Home Screen app keeps its own data, separate from Safari.</p>
+            <details><summary>Show me how</summary><ol id="iosSteps"></ol></details>
+          </div>
+          <label class="field">Your name <input name="name" maxlength="24" autocomplete="given-name" enterkeyhint="next"></label>
+          <fieldset><legend>Your current semester</legend><div class="radios" data-semesters></div></fieldset>
+          <label class="restore">Moving from another device? Restore a backup<input class="sr-only" type="file" accept=".json,application/json" data-restore></label>
+        </div>
+        <div class="setup-step" data-step="2" hidden>
+          <p>Your core papers are already added. Pick your electives now, or later.</p>
+          <div id="setupElectives"></div>
+        </div>
+        <p class="error" id="setupError" role="alert"></p>
+        <p class="note">Your profile is saved only on this device. No account or password.</p>
+      </div>
+      <footer class="setup-foot">
+        <button type="button" class="btn btn-quiet" id="setupBack" hidden>Back</button>
+        <button class="btn btn-solid" id="setupNext">Continue</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog class="small-dialog" id="picker" aria-labelledby="pickerTitle">
+    <h2 id="pickerTitle"></h2>
+    <p id="pickerSem"></p>
+    <div class="options" id="pickerList"></div>
+    <div class="form-row">
+      <button type="button" class="btn btn-quiet" id="pickerClear">Remove choice</button>
+      <button type="button" class="btn btn-solid" id="pickerClose">Close</button>
+    </div>
+  </dialog>
+
+  <div class="install" id="installSheet" role="dialog" aria-labelledby="installTitle" hidden>
+    <img src="icons/icon-192.png" alt="" width="56" height="56">
+    <div class="install-text">
+      <h2 id="installTitle">Install MSc Shelf</h2>
+      <p>Add it to your home screen and open it like any other app.</p>
+    </div>
+    <ol class="install-steps" id="installSteps" hidden></ol>
+    <div class="install-actions">
+      <button type="button" class="btn btn-quiet" id="installLater">Not now</button>
+      <button type="button" class="btn btn-solid" id="installNow">Install app</button>
+    </div>
+  </div>
+
+  <p class="offline" id="offline" role="status" hidden>You're offline. Drive files need internet.</p>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="core.js"></script>
+  <script src="library.js"></script>
+  <script src="companion.js"></script>
+  <script src="profile.js"></script>
+  <script src="app.js"></script>
+  <script src="pwa.js"></script>
+</body>
+</html>

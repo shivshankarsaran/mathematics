@@ -1,0 +1,368 @@
+/* Home screen, planner and focus timer */
+"use strict";
+(() => {
+  const { $, el, icon, store, subjects, byId, semesters, tint, dateKey, daysUntil, niceDate, inDays, pad, toast } = App;
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const minutes = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
+  const clock = (t) => { const m = minutes(t); return `${(Math.floor(m / 60) % 12) || 12}:${pad(m % 60)} ${m < 720 ? "am" : "pm"}`; };
+  const classesOn = (day) => App.classes().filter((c) => c.day === DAYS[day]).sort((a, b) => minutes(a.time) - minutes(b.time));
+  const listOf = (words) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+  // Elective boxes still empty in the current semester
+  const unpicked = () => App.papers(App.semester()).filter((p) => !p.subject && App.optionsFor(p.sem, p.slot).length);
+  const electiveNote = () => {
+    const slots = unpicked().map((p) => p.slot);
+    return slots.length ? `Classes for ${listOf(slots)} appear after you choose ${slots.length === 1 ? "it" : "them"}.` : "";
+  };
+  const hint = (text, label, href) => el("div", { class: "hint" }, el("p", {}, text), label && el("a", { class: "btn btn-quiet", href }, label));
+
+  /* ---------- Sky that follows the time of day ---------- */
+  const timeOfDay = (h) => h >= 5 && h < 8 ? "dawn" : h >= 8 && h < 16.5 ? "day" : h >= 16.5 && h < 19 ? "dusk" : "night";
+
+  function buildScene() {
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const stars = Array.from({ length: 70 }, () => el("i", { class: "star-dot", style:
+      `left:${random() * 100}%;top:${random() * 68}%;--s:${1 + random() * 2}px;animation-delay:${-random() * 4}s` }));
+    const clouds = [0, 1, 2].map((n) => el("i", { class: `cloud c${n}` }));
+    // Campus skyline: library building between two hills
+    const windows = [];
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 7; col++) {
+        windows.push(`<rect class="win${(row * 7 + col) % 3 === 0 ? " dim" : ""}" x="${846 + col * 28}" y="${106 + row * 30}" width="12" height="18" rx="6"/>`);
+      }
+    }
+    const art = el("div", { class: "sky-layers" }, ...stars, ...clouds, el("i", { class: "comet" }), el("i", { class: "orb", id: "orb" }));
+    const land = el("div", { class: "land" });
+    land.innerHTML = `<svg viewBox="0 0 1200 220" preserveAspectRatio="xMaxYMax slice">
+      <path class="hill-far" d="M0 150C150 90 290 100 430 140S720 190 880 120s240-50 320-10v110H0Z"/>
+      <g class="campus"><path d="M826 96 938 46l112 50v6H826Z"/><rect x="834" y="100" width="208" height="90"/>
+        <rect x="930" y="20" width="16" height="34"/><circle cx="938" cy="76" r="11" class="win"/></g>
+      ${windows.join("")}
+      <path class="hill-near" d="M0 190c130-40 260-30 390-2s290 22 430-6 270-12 380 10v28H0Z"/>
+      <g class="trees"><circle cx="770" cy="176" r="20"/><circle cx="798" cy="184" r="14"/><circle cx="1072" cy="178" r="18"/><circle cx="170" cy="168" r="16"/><circle cx="194" cy="176" r="11"/></g>
+    </svg>`;
+    $("skyArt").replaceChildren(art, land);
+  }
+
+  function renderSky() {
+    const now = new Date();
+    const hour = now.getHours() + now.getMinutes() / 60;
+    const mood = timeOfDay(hour);
+    $("sky").dataset.time = mood;
+    // The sun or moon crosses the sky through the day
+    const isDay = hour >= 6 && hour < 19;
+    const t = isDay ? (hour - 6) / 13 : ((hour + 5) % 24) / 11;
+    const orb = $("orb");
+    orb.classList.toggle("moon", !isDay);
+    orb.style.setProperty("--x", t.toFixed(3));
+    orb.style.setProperty("--y", Math.sin(t * Math.PI).toFixed(3));
+
+    const name = App.profile()?.name || "";
+    const hello = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : hour >= 17 && hour < 22 ? "Good evening" : "Up late";
+    const mark = hello === "Up late" ? "?" : "";
+    $("greeting").replaceChildren(...(name ? [el("span", {}, `${hello},`), " ", el("span", {}, `${name}${mark}`)] : [`${hello}${mark}`]));
+    $("skyDate").textContent = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
+    $("profileLink").textContent = `Semester ${App.semester()}, edit profile`;
+
+    const exam = App.allExams()[0];
+    const open = store.get("tasks", []).filter((x) => !x.done).length;
+    const left = classesOn(now.getDay()).filter((c) => minutes(c.end || c.time) > hour * 60).length;
+    $("skyLine").textContent = [
+      exam ? `${exam.info ? `${exam.info.name} ${exam.title.charAt(0).toLowerCase()}${exam.title.slice(1)}` : exam.title} is ${inDays(exam.days)}.` : "",
+      left ? `${left} ${left === 1 ? "class" : "classes"} left today.` : "",
+      open ? `${open} ${open === 1 ? "task" : "tasks"} to finish.` : ""
+    ].filter(Boolean).join(" ") || "Your notes, classes and plans in one place.";
+  }
+
+  /* ---------- Home blocks ---------- */
+  function classRow(c, status) {
+    const s = byId.get(c.subject);
+    return el("li", { class: `slot ${status || ""}`, style: tint(s) },
+      el("time", {}, clock(c.time)),
+      el("a", { href: s ? `#subject=${encodeURIComponent(s.id)}` : "#library" },
+        el("b", {}, s?.name || c.subject), el("span", {}, [c.end && `Until ${clock(c.end)}`, c.room].filter(Boolean).join(", "))),
+      status === "now" && el("em", {}, "Now"), status === "next" && el("em", {}, "Next"));
+  }
+
+  function renderToday() {
+    const now = new Date();
+    const at = now.getHours() * 60 + now.getMinutes();
+    const list = classesOn(now.getDay());
+    const note = electiveNote() && el("p", { class: "note" }, electiveNote());
+    const fill = (content) => $("today").replaceChildren(...[content, note].filter(Boolean));
+    if (!list.length) {
+      const offset = [1, 2, 3, 4, 5, 6, 7].find((n) => classesOn((now.getDay() + n) % 7).length);
+      return fill(hint(offset
+        ? `No classes today. Next up is ${FULL_DAYS[(now.getDay() + offset) % 7]} at ${clock(classesOn((now.getDay() + offset) % 7)[0].time)}.`
+        : "No classes have been added for your semester yet."));
+    }
+    let nextFound = false;
+    fill(el("ol", { class: "timeline" }, list.map((c) => {
+      const start = minutes(c.time), end = minutes(c.end || c.time) || start + 60;
+      let status = "";
+      if (at >= end) status = "past";
+      else if (at >= start) status = "now";
+      else if (!nextFound) { status = "next"; nextFound = true; }
+      return classRow(c, status);
+    })));
+  }
+
+  function examTicket(e, removable) {
+    const d = App.parseDate(e.date);
+    return el("li", { class: "ticket", style: tint(e.info) },
+      el("div", { class: "ticket-date" }, el("b", {}, String(d.getDate())), el("span", {}, d.toLocaleDateString("en-IN", { month: "short" }))),
+      el("div", { class: "ticket-text" }, el("b", {}, e.info?.name || e.title), el("span", {}, e.info ? e.title : e.mine ? "Added by you" : "For everyone")),
+      el("div", { class: "ticket-left" }, e.days === 0 ? el("b", { class: "word" }, "Today") : [el("b", {}, String(e.days)), el("span", {}, e.days === 1 ? "day left" : "days left")]),
+      removable && e.mine && el("button", { type: "button", class: "icon-btn small", "aria-label": `Remove ${e.title}`, "data-fk": `exam:${e.id}`,
+        onclick: () => { store.set("exams", store.get("exams", []).filter((x) => x.id !== e.id)); App.render(); } }, icon("trash")));
+  }
+
+  function renderShelves() {
+    let i = 0, gaps = 0;
+    const current = App.semester();
+    $("shelves").replaceChildren(...[current, ...semesters.filter((s) => s !== current)].map((sem) => {
+      const books = App.papers(sem).map(({ slot, label, subject: s }, n) => {
+        const height = [100, 96, 104, 90, 98, 93, 101][n % 7];
+        if (!s) { // not picked yet: just the box name, no book
+          gaps++;
+          return el("button", { type: "button", class: "gap", style: `--h:${height}`, "data-fk": `gap:${sem}:${slot}`,
+            "aria-label": `Choose ${slot} for Semester ${sem}`, onclick: () => App.openPicker(sem, slot) }, slot);
+        }
+        const p = App.progressOf(s);
+        const about = `${s.name}, ${label}, ${Math.round(p.ratio * 100)}% of syllabus done`;
+        return el("a", { class: "book", href: `#subject=${encodeURIComponent(s.id)}`, "data-id": s.id, title: about,
+          "data-fk": `book:${s.id}`, "aria-label": about,
+          style: `${tint(s)};--h:${height};--i:${i++};--p:${p.ratio}` },
+          p.count > 0 && el("i", { class: "ribbon" }),
+          el("span", { class: "book-name" }, s.name),
+          el("span", { class: "book-count" }, label));
+      });
+      return el("div", { class: "shelf" }, el("div", { class: "books" }, books),
+        el("h3", {}, `Semester ${sem}`, sem === current && el("em", {}, "Current")));
+    }));
+    $("shelfNote").textContent = `${gaps ? "Tap an empty DSE space to choose that elective. " : ""}The gold ribbon grows as you tick off syllabus units.`;
+  }
+
+  function renderRecents() {
+    const recent = App.recentItems().slice(0, 4);
+    if (!recent.length) return $("recents").replaceChildren(hint("Files you open will wait for you here.", "Browse the library", "#library"));
+    $("recents").replaceChildren(el("ul", { class: "recent-list" }, recent.map((f) => el("li", {},
+      el("button", { type: "button", style: tint(f.subject), "data-fk": `recent:${f.key}`, onclick: () => App.library.openFile(f) },
+        el("span", { class: "badge" }, f.badge), el("span", {}, el("b", {}, f.title), el("small", {}, f.subject.name)))))));
+  }
+
+  const focusLog = () => store.get("focus-log", {});
+  function streak() {
+    const log = focusLog();
+    const day = new Date();
+    if (!log[dateKey(day)]) day.setDate(day.getDate() - 1);
+    let count = 0;
+    while (log[dateKey(day)]) { count++; day.setDate(day.getDate() - 1); }
+    return count;
+  }
+  const stat = (value, label) => el("div", { class: "stat" }, el("b", {}, value), el("span", {}, label));
+
+  function renderProgress() {
+    const sem = App.semester();
+    const totals = App.papers(sem).filter((p) => p.subject).map((p) => App.progressOf(p.subject))
+      .reduce((sum, p) => ({ count: sum.count + p.count, total: sum.total + p.total }), { count: 0, total: 0 });
+    const ratio = totals.total ? totals.count / totals.total : 0;
+    const missing = unpicked();
+    $("progress").replaceChildren(el("div", { class: "progress-card" },
+      el("div", { class: "ring big", style: `--p:${Math.round(ratio * 100)}`, role: "img", "aria-label": `${Math.round(ratio * 100)}% of syllabus done` },
+        el("span", {}, `${Math.round(ratio * 100)}%`)),
+      el("div", {}, el("p", {}, `${totals.count} of ${totals.total} units done in Semester ${sem}`),
+        el("div", { class: "stats" }, stat(String(focusLog()[dateKey()]?.min || 0), "minutes focused today"), stat(String(streak()), "day streak")),
+        missing.length > 0 && el("button", { type: "button", class: "card-link", "data-fk": "pick-next",
+          onclick: () => App.openPicker(sem, missing[0].slot) }, `Choose ${listOf(missing.map((p) => p.slot))}`))));
+  }
+
+  function renderNotices() {
+    $("noticeBlock").hidden = !App.notices.length;
+    $("notices").replaceChildren(...App.notices.map((n) => el("article", { class: "sticky" },
+      el("h3", {}, n.title), el("p", {}, n.text), n.date && el("time", {}, niceDate(n.date)))));
+  }
+
+  App.views.home = () => {
+    renderSky(); renderToday(); renderShelves(); renderRecents(); renderProgress(); renderNotices();
+    const exams = App.allExams().slice(0, 3);
+    $("homeExams").replaceChildren(exams.length ? el("ul", { class: "tickets" }, exams.map((e) => examTicket(e, false)))
+      : hint("No upcoming exams. Add a date to start a countdown.", "Add a date", "#planner"));
+  };
+
+  /* ---------- Planner ---------- */
+  let pickedDay = new Date().getDay() || 1;
+  const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+  function renderTasks() {
+    const tasks = store.get("tasks", []).sort((a, b) => a.done - b.done || (a.due || "9999").localeCompare(b.due || "9999"));
+    $("clearDone").hidden = !tasks.some((t) => t.done);
+    if (!tasks.length) return $("tasks").replaceChildren(hint("Nothing to do yet. Add your first task."));
+    $("tasks").replaceChildren(el("ul", { class: "task-list" }, tasks.map((t) => {
+      const s = byId.get(t.subject);
+      const days = t.due ? daysUntil(t.due) : null;
+      const due = days === null ? "" : days < 0 ? `Overdue since ${niceDate(t.due)}` : `Due ${days < 2 ? inDays(days) : niceDate(t.due)}`;
+      return el("li", { class: `task${t.done ? " done" : ""}${days !== null && days < 0 && !t.done ? " late" : ""}`, style: tint(s) },
+        el("label", {},
+          el("input", { type: "checkbox", checked: t.done, "data-fk": `task:${t.id}`, onchange: (e) => {
+            const spot = e.target.getBoundingClientRect();
+            const checked = e.target.checked;
+            store.set("tasks", store.get("tasks", []).map((x) => x.id === t.id ? { ...x, done: checked } : x));
+            App.render();
+            if (checked) App.celebrate({ getBoundingClientRect: () => spot });
+          } }),
+          el("span", {}, el("b", {}, t.text), (s || due) && el("small", {}, s && el("i", {}, s.name), due && el("span", {}, due)))),
+        el("button", { type: "button", class: "icon-btn small", "aria-label": `Delete ${t.text}`,
+          onclick: () => { store.set("tasks", store.get("tasks", []).filter((x) => x.id !== t.id)); App.render(); } }, icon("trash")));
+    })));
+  }
+
+  function renderWeek() {
+    const today = new Date().getDay();
+    const days = [1, 2, 3, 4, 5, 6, 0].filter((d) => d !== 0 || classesOn(0).length);
+    if (!days.includes(pickedDay)) pickedDay = days[0];
+    $("dayTabs").replaceChildren(...days.map((d) => el("button", { type: "button", "aria-pressed": String(d === pickedDay), "data-fk": `day:${d}`,
+      onclick: () => { pickedDay = d; renderWeek(); document.querySelector(`[data-fk="day:${d}"]`)?.focus(); } }, DAYS[d])));
+    $("week").style.setProperty("--days", days.length);
+    $("week").replaceChildren(...days.map((d) => el("div", { class: `day${d === pickedDay ? " picked" : ""}${d === today ? " is-today" : ""}` },
+      el("h3", {}, FULL_DAYS[d]),
+      classesOn(d).length ? el("ol", {}, classesOn(d).map((c) => classRow(c))) : el("p", { class: "free" }, "No classes"))));
+    $("weekNote").textContent = electiveNote();
+  }
+
+  App.views.planner = () => {
+    renderTasks(); renderWeek();
+    const exams = App.allExams();
+    $("plannerExams").replaceChildren(exams.length ? el("ul", { class: "tickets" }, exams.map((e) => examTicket(e, true)))
+      : hint("No upcoming dates."));
+  };
+
+  $("taskForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const text = data.get("text").trim();
+    if (!text) return;
+    store.set("tasks", [...store.get("tasks", []), { id: newId(), text, subject: data.get("subject"), due: data.get("due"), done: false }]);
+    e.target.reset();
+    App.render();
+    toast("Task added");
+  });
+  $("clearDone").addEventListener("click", () => { store.set("tasks", store.get("tasks", []).filter((t) => !t.done)); App.render(); });
+  $("examForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const title = data.get("title").trim(), date = data.get("date");
+    if (!title) return;
+    if (daysUntil(date) === null || daysUntil(date) < 0) return toast("Pick today or a later date.");
+    store.set("exams", [...store.get("exams", []), { id: newId(), title, date }]);
+    e.target.reset();
+    App.render();
+    toast("Date added");
+  });
+
+  /* ---------- Focus timer ---------- */
+  const PRESETS = { "25": [25, 5], "50": [50, 10], "15": [15, 3] };
+  const fresh = (preset = "25", mode = "focus", subject = "") =>
+    ({ preset, mode, subject, endsAt: null, left: PRESETS[preset][mode === "focus" ? 0 : 1] * 60 });
+  const readTimer = () => { const t = store.get("timer", null); return t && PRESETS[t.preset] ? t : fresh(); };
+  const length = (t) => PRESETS[t.preset][t.mode === "focus" ? 0 : 1] * 60;
+  const remaining = (t) => t.endsAt ? Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000)) : t.left;
+  let audio;
+
+  function chime() {
+    navigator.vibrate?.([200, 100, 200]);
+    if (!audio) return;
+    [660, 880, 990].forEach((freq, i) => {
+      const osc = audio.createOscillator(), gain = audio.createGain();
+      const start = audio.currentTime + i * .22;
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(.18, start);
+      gain.gain.exponentialRampToValueAtTime(.001, start + .5);
+      osc.connect(gain).connect(audio.destination);
+      osc.start(start); osc.stop(start + .5);
+    });
+  }
+
+  function finishRound(t) {
+    if (t.mode === "focus") {
+      const log = focusLog();
+      const key = dateKey(new Date(t.endsAt));
+      const day = log[key] || { min: 0, sessions: 0 };
+      store.set("focus-log", { ...log, [key]: { min: day.min + PRESETS[t.preset][0], sessions: day.sessions + 1 } });
+    }
+    const next = fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject);
+    store.set("timer", next);
+    chime();
+    toast(t.mode === "focus" ? "Round complete. Take a short break." : "Break over. Ready for the next round?");
+    App.render();
+    if (t.mode === "focus") App.celebrate($("dialTime").offsetParent ? $("dialTime") : null);
+  }
+
+  function paintTimer() {
+    const t = readTimer();
+    if (t.endsAt && Date.now() >= t.endsAt) return finishRound(t);
+    const left = remaining(t);
+    const text = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
+    $("dialTime").textContent = text;
+    $("dialMode").textContent = t.mode === "focus" ? "Focus" : "Break";
+    $("dialFill").style.strokeDashoffset = String(100 - (left / length(t)) * 100);
+    $("timer").dataset.mode = t.mode;
+    $("timer").classList.toggle("running", !!t.endsAt);
+    const label = t.endsAt ? "Pause" : left < length(t) ? "Resume" : t.mode === "focus" ? "Start" : "Start break";
+    if ($("startBtn").textContent !== label) $("startBtn").textContent = label;
+    $("liveDot").hidden = !t.endsAt;
+    document.title = t.endsAt ? `${text} ${t.mode} | ${SITE.name}` : SITE.name;
+  }
+
+  function renderStats() {
+    const log = focusLog();
+    const week = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (6 - i));
+      return { day: DAYS[d.getDay()], full: FULL_DAYS[d.getDay()], min: log[dateKey(d)]?.min || 0, today: i === 6 };
+    });
+    const max = Math.max(60, ...week.map((d) => d.min));
+    const today = log[dateKey()] || { min: 0, sessions: 0 };
+    $("focusStats").replaceChildren(...[
+      el("div", { class: "stats" }, stat(String(today.min), "minutes today"), stat(String(today.sessions), "rounds today"), stat(String(streak()), "day streak")),
+      el("h3", { class: "chart-title" }, "Minutes focused, last 7 days"),
+      el("ul", { class: "chart" }, week.map((d) => el("li", { class: d.today ? "today" : "", tabindex: "0",
+        "aria-label": `${d.full}: ${d.min} minutes`, "data-tip": `${d.min} min` },
+        el("div", { class: "bar-space" }, el("span", { class: "bar-value" }, d.min ? String(d.min) : ""),
+          el("i", { style: `height:${(d.min / max) * 82}%` })),
+        el("small", {}, d.today ? "Today" : d.day)))),
+      !week.some((d) => d.min) && el("p", { class: "chart-empty" }, "Finish a round and your first bar appears here.")
+    ].filter(Boolean));
+  }
+
+  App.views.focus = () => {
+    const t = readTimer();
+    $("presets").replaceChildren(...Object.entries(PRESETS).map(([id, [f, b]]) =>
+      el("button", { type: "button", "aria-pressed": String(t.preset === id), "data-fk": `preset:${id}`,
+        onclick: () => {
+          if (readTimer().endsAt) return toast("Pause or reset the timer first.");
+          store.set("timer", fresh(id, "focus", t.subject));
+          App.render();
+        } }, `${f} + ${b} min`)));
+    $("focusSubject").value = App.mySubjects().some((s) => s.id === t.subject) ? t.subject : "";
+    renderStats(); paintTimer();
+  };
+
+  $("startBtn").addEventListener("click", () => {
+    try { audio ||= new AudioContext(); audio.resume(); } catch { /* no sound on this device */ }
+    const t = readTimer();
+    store.set("timer", t.endsAt ? { ...t, left: remaining(t), endsAt: null } : { ...t, endsAt: Date.now() + t.left * 1000 });
+    paintTimer();
+  });
+  $("resetBtn").addEventListener("click", () => { const t = readTimer(); store.set("timer", fresh(t.preset, t.mode, t.subject)); paintTimer(); });
+  $("skipBtn").addEventListener("click", () => {
+    const t = readTimer();
+    store.set("timer", fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject));
+    paintTimer();
+  });
+  $("focusSubject").addEventListener("change", (e) => store.set("timer", { ...readTimer(), subject: e.target.value }));
+
+  App.startTimerLoop = () => { paintTimer(); setInterval(paintTimer, 500); };
+  App.buildScene = buildScene;
+})();
