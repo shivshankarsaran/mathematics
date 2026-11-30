@@ -23,6 +23,14 @@ const App = (() => {
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     install: '<rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M12 7v7m0 0 3-3m-3 3-3-3M10.5 18h3"/>',
     play: '<path d="M8 5.5v13l10-6.5Z"/>',
+    pause: '<path d="M8.5 5v14M15.5 5v14"/>',
+    expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
+    shrink: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
+    flip: '<path d="M20 11a8 8 0 0 0-14.5-3.5M4 4v4h4M4 13a8 8 0 0 0 14.5 3.5M20 20v-4h-4"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 5-4.5 4 3.5 3-2.5 4 3.5"/>',
+    sliders: '<path d="M5 4v6m0 4v6M12 4v10m0 4v2M19 4v3m0 4v9M2.8 12h4.4M9.8 16h4.4M16.8 9h4.4"/>',
+    sound: '<path d="M4 9.5v5h3.5L13 19V5L7.500 9.500ZM16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>',
+    mute: '<path d="M4 9.5v5h3.5L13 19V5L7.500 9.500ZM17 9.500l5 5m0-5-5 5"/>',
     reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/>',
     skip: '<path d="m6 5.5 9 6.5-9 6.5ZM18 5v14"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>',
@@ -234,7 +242,8 @@ const App = (() => {
     exams: (v) => Array.isArray(v) && v.every((e) => isObject(e) && isText(e.id) && isText(e.title) && isText(e.date)),
     saved: textList,
     recent: textList,
-    "focus-log": (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && Number.isFinite(d.min) && Number.isFinite(d.sessions))
+    "focus-log": (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && Number.isFinite(d.min) && Number.isFinite(d.sessions)),
+    room: (v) => isObject(v) // focus room scene and sound choices, checked again when read
   };
   const backup = () => ({ app: "msc-shelf", version: 1, savedAt: new Date().toISOString(),
     data: Object.fromEntries(Object.keys(SHAPES).map((k) => [k, store.get(k, null)]).filter(([, v]) => v !== null)) });

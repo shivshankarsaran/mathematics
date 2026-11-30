@@ -41,7 +41,7 @@ main:focus { outline: none; }
 
 /* ---------- Buttons and fields ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1.5px solid transparent; background: none; font-weight: 600; font-size: .94rem; text-decoration: none; white-space: nowrap; transition: transform .15s, filter .15s, background-color .15s, border-color .15s; }
-.btn:active, .icon-btn:active, .round:active { transform: scale(.95); }
+.btn:active, .icon-btn:active { transform: scale(.95); }
 .btn-solid { background: var(--accent); color: var(--on-accent); }
 .btn-solid:hover { filter: brightness(1.1); }
 .btn-quiet { border-color: var(--line); background: var(--surface); }
@@ -286,25 +286,6 @@ kbd { font: 600 .8rem var(--body); padding: 1px 8px; border: 1px solid var(--lin
 
 /* ---------- Focus ---------- */
 .focus-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 32px 28px; align-items: start; }
-.timer { --ring: var(--gold); display: grid; justify-items: center; gap: 22px; padding: clamp(20px, 4vw, 36px); border-radius: 32px; color: #fff; background: radial-gradient(circle at 50% 40%, #37318a, #14153a 72%); box-shadow: var(--shadow); }
-.timer[data-mode="break"] { --ring: #5ee0c0; background: radial-gradient(circle at 50% 40%, #12645f, #0c2536 72%); }
-.timer .segmented { flex-wrap: wrap; justify-content: center; background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .18); }
-.timer .segmented button[aria-pressed="true"] { background: #fff; color: #191a42; }
-.dial { position: relative; display: grid; place-items: center; width: min(100%, 320px); aspect-ratio: 1; }
-.dial svg { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; }
-.dial circle { fill: none; stroke-width: 13; }
-.dial-track { stroke: rgb(255 255 255 / .12); }
-.dial-fill { stroke: var(--ring); stroke-linecap: round; stroke-dasharray: 100 100; transition: stroke-dashoffset .5s linear; }
-.running .dial-fill { filter: drop-shadow(0 0 8px var(--ring)); }
-.dial > div { text-align: center; }
-.dial-time { font: 750 clamp(3.4rem, 14vw, 5rem)/1 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.timer-subject { display: flex; align-items: center; gap: 12px; width: min(100%, 360px); font-weight: 600; }
-.timer .timer-subject select { background: rgb(255 255 255 / .1); border-color: rgb(255 255 255 / .22); color: #fff; }
-.timer option { color: #191a42; background: #fff; }
-.timer-actions { display: flex; align-items: center; gap: 16px; }
-.btn-big { min-width: 160px; min-height: 56px; font-size: 1.1rem; }
-.round { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / .35); background: rgb(255 255 255 / .08); color: #fff; }
-.timer :focus-visible { outline-color: #fff; }
 #focusStats { padding: 22px; border-radius: 28px; background: var(--surface); box-shadow: var(--shadow); }
 #focusStats .stats { margin-top: 0; justify-content: space-between; gap: 12px; }
 #focusStats .stat span { color: var(--muted); opacity: 1; }
@@ -515,9 +496,6 @@ label.btn { cursor: pointer; }
   .day-tabs button { flex: 1; padding-inline: 10px; }
   .week { grid-template-columns: minmax(0, 1fr); }
   .view-head { margin-bottom: 16px; }
-  .timer { gap: 14px; padding: 16px; }
-  .dial { width: min(72%, 270px); }
-  .dial circle { stroke-width: 14; }
   .day { display: none; }
   .day.picked { display: block; }
   .day.is-today { outline: 0; }
@@ -533,9 +511,6 @@ label.btn { cursor: pointer; }
 @media (max-width: 359px) {
   .books { overflow-x: auto; }
   .book, .gap { flex: 0 0 46px; }
-  .timer-actions { gap: 10px; }
-  .btn-big { min-width: 112px; }
-  .timer .segmented button { padding-inline: 10px; font-size: .88rem; }
   .progress-card { flex-direction: column; text-align: center; }
   .progress-card .stats { justify-content: center; }
 }

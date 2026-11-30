@@ -138,3 +138,12 @@ const NOTICES = [
   { date: "2026-11-25", title: "Welcome to the shelf", text: "Choose your electives and find notes, papers and assignments." },
   { date: "2026-11-20", title: "Share your notes",     text: "Have good handwritten notes? Send them to me and I will add them here." }
 ];
+
+/* ---------- Focus room: your own video or sound (optional) ----------
+   The six built-in scenes and sounds work without any files.
+   To use a real clip instead, put it in a folder called media and name it here.
+   Scene names: rain, fire, ocean, aurora, forest, space                     */
+const FOCUS_MEDIA = {
+  // rain: { video: "media/rain.mp4", sound: "media/rain.mp3" },
+  // fire: { video: "media/fire.mp4" },
+};

@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="room.css">
   <script>
     // Runs before the page paints: saved theme, and catching the install event early
     try { var t = localStorage.getItem("shelf-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
@@ -64,7 +65,7 @@
               <p class="sky-line" id="skyLine"></p>
               <div class="sky-actions">
                 <button type="button" class="btn btn-light" id="findBtn"><span data-icon="search"></span>Find a file</button>
-                <a class="btn btn-glass" href="#focus"><span data-icon="play"></span>Start focusing</a>
+                <button type="button" class="btn btn-glass" id="heroFocus"><span data-icon="play"></span>Start focusing</button>
               </div>
               <a class="name-btn" id="profileLink" href="#profile">Edit profile</a>
             </div>
@@ -159,24 +160,32 @@
 
         <!-- Focus -->
         <section class="view" data-view="focus" aria-labelledby="hFocus" hidden>
-          <header class="view-head"><h1 id="hFocus">Focus</h1><p>Study in short rounds. Finished rounds are counted.</p></header>
-          <div class="focus-grid">
-            <div class="timer" id="timer">
-              <div class="segmented" id="presets" role="group" aria-label="Round length"></div>
-              <div class="dial">
-                <svg viewBox="0 0 240 240" aria-hidden="true">
-                  <circle class="dial-track" cx="120" cy="120" r="106"/>
-                  <circle class="dial-fill" id="dialFill" cx="120" cy="120" r="106" pathLength="100"/>
-                </svg>
-                <div><p class="dial-time" id="dialTime" role="timer">25:00</p><p id="dialMode">Focus</p></div>
-              </div>
-              <label class="timer-subject">Studying <select id="focusSubject" data-subjects></select></label>
-              <div class="timer-actions">
-                <button type="button" class="round" id="resetBtn" aria-label="Reset"><span data-icon="reset"></span></button>
-                <button type="button" class="btn btn-light btn-big" id="startBtn">Start</button>
-                <button type="button" class="round" id="skipBtn" aria-label="Skip to the next round"><span data-icon="skip"></span></button>
-              </div>
+          <header class="view-head"><h1 id="hFocus">Focus</h1><p>Pick a place, set your round and step inside.</p></header>
+          <div class="lobby">
+            <img class="lobby-art" id="lobbyArt" alt="" width="960" height="540">
+            <div class="lobby-body">
+              <p class="lobby-scene" id="lobbyScene"></p>
+              <p class="lobby-time" id="lobbyTime" role="timer">25:00</p>
+              <p id="lobbyMode">Focus round</p>
+              <button type="button" class="btn btn-light btn-big" id="startBtn"><span data-icon="play"></span><span id="startLabel">Enter focus room</span></button>
             </div>
+          </div>
+          <div class="scene-strip scroller" id="sceneStrip" role="group" aria-label="Scene"></div>
+          <div class="focus-grid">
+            <section class="block" aria-labelledby="hRound">
+              <div class="block-head"><h2 id="hRound">Your round</h2></div>
+              <div class="card round-card">
+                <div class="field">Minutes of focus and break <div class="segmented" id="presets" role="group" aria-label="Round length"></div></div>
+                <label class="field">Studying <select id="focusSubject" data-subjects></select></label>
+                <label class="field">Goal for this round <input id="focusGoal" maxlength="80" list="goalIdeas" autocomplete="off" placeholder="e.g. Finish the Unit 2 exercises" enterkeyhint="done"></label>
+                <datalist id="goalIdeas"></datalist>
+                <div class="form-row">
+                  <button type="button" class="btn btn-quiet" id="resetBtn">Reset round</button>
+                  <button type="button" class="btn btn-quiet" id="skipBtn">Skip to break</button>
+                </div>
+                <p class="note" id="roomTip"></p>
+              </div>
+            </section>
             <section class="block" aria-labelledby="hStats">
               <div class="block-head"><h2 id="hStats">Your study time</h2></div>
               <div id="focusStats"></div>
@@ -292,11 +301,79 @@
   <p class="offline" id="offline" role="status" hidden>You're offline. Drive files need internet.</p>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <!-- Focus room -->
+  <div class="room" id="room" role="dialog" aria-modal="true" aria-label="Focus room" hidden>
+    <div class="room-world" aria-hidden="true">
+      <img id="roomPoster" alt="">
+      <canvas id="roomCanvas" hidden></canvas>
+      <video id="roomVideo" muted loop playsinline hidden></video>
+    </div>
+    <div class="room-hud">
+      <header class="room-top chrome">
+        <div>
+          <p class="room-clock" id="roomClock"></p>
+          <p class="room-today" id="roomToday"></p>
+          <div class="room-dots" id="roomDots" aria-hidden="true"></div>
+        </div>
+        <div class="room-tools">
+          <button type="button" class="orb-btn" id="roomFlip" aria-label="Flip the screen" hidden><span data-icon="flip"></span></button>
+          <button type="button" class="orb-btn" id="roomFull" aria-label="Full screen"><span data-icon="expand"></span></button>
+          <button type="button" class="pill-btn" id="roomExit"><span data-icon="close"></span>Leave</button>
+        </div>
+      </header>
+      <div class="room-core">
+        <button type="button" class="chrono" id="roomChrono" aria-label="Make the timer smaller">
+          <svg class="chrono-ring" viewBox="0 0 400 400" aria-hidden="true">
+            <circle class="chrono-rim" cx="200" cy="200" r="150"/>
+            <g id="roomTicks"></g>
+            <g id="roomHead"><circle cx="200" cy="12" r="6.5"/></g>
+          </svg>
+          <span class="chrono-face">
+            <span class="digits" id="roomDigits" role="timer"></span>
+            <span class="chrono-mode" id="roomMode"></span>
+          </span>
+        </button>
+        <div class="room-intent"><p id="roomSubject"></p><p id="roomGoal"></p></div>
+      </div>
+      <div class="room-bottom chrome">
+        <div class="dock" role="group" aria-label="Focus controls">
+          <button type="button" id="roomReset" aria-label="Reset round"><span data-icon="reset"></span><span>Reset</span></button>
+          <button type="button" class="dock-main" id="roomPlay"></button>
+          <button type="button" id="roomSkip" aria-label="Skip to the next round"><span data-icon="skip"></span><span>Skip</span></button>
+          <i aria-hidden="true"></i>
+          <button type="button" id="roomScenesBtn" aria-expanded="false" aria-controls="scenePanel" aria-label="Scene"><span data-icon="image"></span><span>Scene</span></button>
+          <button type="button" id="roomSoundBtn" aria-expanded="false" aria-controls="soundPanel" aria-label="Sound mixer"><span data-icon="sliders"></span><span>Mixer</span></button>
+          <button type="button" id="roomMute" aria-pressed="false"></button>
+        </div>
+      </div>
+      <section class="panel" id="scenePanel" aria-label="Choose a scene" hidden>
+        <div class="tiles" id="sceneTiles"></div>
+        <label class="switch"><input type="checkbox" id="motionToggle"> Moving background</label>
+      </section>
+      <section class="panel" id="soundPanel" aria-label="Sound mixer" hidden>
+        <div class="faders" id="faders"></div>
+        <div class="panel-foot">
+          <button type="button" class="pill-btn" id="soundReset">Reset this scene's sound</button>
+          <p class="keys">Space: start or pause. M: mute. F: full screen. Arrows: change scene.</p>
+        </div>
+      </section>
+      <section class="done" id="roomDone" role="alertdialog" aria-labelledby="doneTitle" aria-describedby="doneText" hidden>
+        <h2 id="doneTitle"></h2>
+        <p id="doneText"></p>
+        <div><button type="button" class="pill-btn" id="doneOther"></button><button type="button" class="pill-btn solid" id="doneNext"></button></div>
+      </section>
+      <p class="room-hint" id="roomHint" role="status"></p>
+    </div>
+  </div>
+
   <script src="data.js"></script>
   <script src="core.js"></script>
   <script src="library.js"></script>
   <script src="companion.js"></script>
   <script src="profile.js"></script>
+  <script src="scenes.js"></script>
+  <script src="soundlab.js"></script>
+  <script src="room.js"></script>
   <script src="app.js"></script>
   <script src="pwa.js"></script>
 </body>

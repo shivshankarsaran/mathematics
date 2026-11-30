@@ -2,9 +2,11 @@
    the saved copy is used only when the internet is slow or missing. */
 // The cache name includes the site's address, so other GitHub Pages sites on your account are left alone
 const PREFIX = `msc-shelf:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v3`;
+const CACHE = `${PREFIX}v4`;
 const CORE = [
   "./", "index.html", "style.css", "data.js", "core.js", "library.js", "companion.js", "profile.js", "app.js", "pwa.js",
+  "room.css", "scenes.js", "soundlab.js", "room.js",
+  "scenes/rain.jpg", "scenes/fire.jpg", "scenes/ocean.jpg", "scenes/aurora.jpg", "scenes/forest.jpg", "scenes/space.jpg",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"
 ];
 
@@ -64,6 +66,8 @@ async function fonts(request) {
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
+  // Your own video and sound clips go straight to the internet (they load in pieces)
+  if (new URL(request.url).pathname.includes("/media/")) return;
   if (request.url.startsWith(self.registration.scope)) event.respondWith(networkFirst(request));
   else if (/^fonts\.(googleapis|gstatic)\.com$/.test(new URL(request.url).hostname)) event.respondWith(fonts(request));
   // Google Drive requests go straight to the internet

@@ -1,4 +1,4 @@
-/* Home screen, planner and focus timer */
+/* Home screen, planner and the study timer */
 "use strict";
 (() => {
   const { $, el, icon, store, subjects, byId, semesters, tint, dateKey, daysUntil, niceDate, inDays, pad, toast } = App;
@@ -262,27 +262,14 @@
   });
 
   /* ---------- Focus timer ---------- */
-  const PRESETS = { "25": [25, 5], "50": [50, 10], "15": [15, 3] };
-  const fresh = (preset = "25", mode = "focus", subject = "") =>
-    ({ preset, mode, subject, endsAt: null, left: PRESETS[preset][mode === "focus" ? 0 : 1] * 60 });
+  const PRESETS = { "25": [25, 5], "50": [50, 10], "90": [90, 15], "15": [15, 3] };
+  const fresh = (preset = "25", mode = "focus", subject = "", goal = "") =>
+    ({ preset, mode, subject, goal, endsAt: null, left: PRESETS[preset][mode === "focus" ? 0 : 1] * 60 });
   const readTimer = () => { const t = store.get("timer", null); return t && PRESETS[t.preset] ? t : fresh(); };
   const length = (t) => PRESETS[t.preset][t.mode === "focus" ? 0 : 1] * 60;
   const remaining = (t) => t.endsAt ? Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000)) : t.left;
-  let audio;
-
-  function chime() {
-    navigator.vibrate?.([200, 100, 200]);
-    if (!audio) return;
-    [660, 880, 990].forEach((freq, i) => {
-      const osc = audio.createOscillator(), gain = audio.createGain();
-      const start = audio.currentTime + i * .22;
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(.18, start);
-      gain.gain.exponentialRampToValueAtTime(.001, start + .5);
-      osc.connect(gain).connect(audio.destination);
-      osc.start(start); osc.stop(start + .5);
-    });
-  }
+  const watchers = new Set(); // the focus room follows the same clock
+  const todayLog = () => focusLog()[dateKey()] || { min: 0, sessions: 0 };
 
   function finishRound(t) {
     if (t.mode === "focus") {
@@ -291,12 +278,13 @@
       const day = log[key] || { min: 0, sessions: 0 };
       store.set("focus-log", { ...log, [key]: { min: day.min + PRESETS[t.preset][0], sessions: day.sessions + 1 } });
     }
-    const next = fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject);
-    store.set("timer", next);
-    chime();
-    toast(t.mode === "focus" ? "Round complete. Take a short break." : "Break over. Ready for the next round?");
+    store.set("timer", fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject, t.mode === "focus" ? t.goal : ""));
+    const inRoom = App.room?.isOpen;
+    App.room?.roundDone(t);
+    if (!inRoom) toast(t.mode === "focus" ? "Round complete. Take a short break." : "Break over. Ready for the next round?");
     App.render();
-    if (t.mode === "focus") App.celebrate($("dialTime").offsetParent ? $("dialTime") : null);
+    paintTimer();
+    if (t.mode === "focus" && !inRoom) App.celebrate($("lobbyTime").offsetParent ? $("lobbyTime") : null);
   }
 
   function paintTimer() {
@@ -304,15 +292,15 @@
     if (t.endsAt && Date.now() >= t.endsAt) return finishRound(t);
     const left = remaining(t);
     const text = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
-    $("dialTime").textContent = text;
-    $("dialMode").textContent = t.mode === "focus" ? "Focus" : "Break";
-    $("dialFill").style.strokeDashoffset = String(100 - (left / length(t)) * 100);
-    $("timer").dataset.mode = t.mode;
-    $("timer").classList.toggle("running", !!t.endsAt);
-    const label = t.endsAt ? "Pause" : left < length(t) ? "Resume" : t.mode === "focus" ? "Start" : "Start break";
-    if ($("startBtn").textContent !== label) $("startBtn").textContent = label;
+    const started = !!t.endsAt || left < length(t);
+    $("lobbyTime").textContent = text;
+    $("lobbyMode").textContent = `${t.mode === "focus" ? "Focus" : "Break"}${started && !t.endsAt ? ", paused" : t.endsAt ? ", running" : " round"}`;
+    const label = t.endsAt ? "Return to focus room" : started ? "Resume in focus room" : t.mode === "focus" ? "Enter focus room" : "Start break";
+    if ($("startLabel").textContent !== label) $("startLabel").textContent = label;
+    $("skipBtn").textContent = t.mode === "focus" ? "Skip to break" : "Skip the break";
     $("liveDot").hidden = !t.endsAt;
     document.title = t.endsAt ? `${text} ${t.mode} | ${SITE.name}` : SITE.name;
+    watchers.forEach((fn) => fn(t, left, text));
   }
 
   function renderStats() {
@@ -323,7 +311,7 @@
       return { day: DAYS[d.getDay()], full: FULL_DAYS[d.getDay()], min: log[dateKey(d)]?.min || 0, today: i === 6 };
     });
     const max = Math.max(60, ...week.map((d) => d.min));
-    const today = log[dateKey()] || { min: 0, sessions: 0 };
+    const today = todayLog();
     $("focusStats").replaceChildren(...[
       el("div", { class: "stats" }, stat(String(today.min), "minutes today"), stat(String(today.sessions), "rounds today"), stat(String(streak()), "day streak")),
       el("h3", { class: "chart-title" }, "Minutes focused, last 7 days"),
@@ -336,33 +324,51 @@
     ].filter(Boolean));
   }
 
+  function renderLobby() {
+    const current = App.room.prefs().scene;
+    const scene = Scenes.list.find((s) => s.id === current);
+    $("lobbyArt").src = `scenes/${scene.id}.jpg`;
+    $("lobbyScene").textContent = scene.name;
+    $("sceneStrip").replaceChildren(...Scenes.list.map((s) => el("button", { type: "button", "aria-pressed": String(s.id === current),
+      "data-fk": `scene:${s.id}`, onclick: () => App.room.setScene(s.id) },
+      el("img", { src: `scenes/${s.id}.jpg`, alt: "", width: "960", height: "540" }), el("span", {}, s.name))));
+    $("roomTip").textContent = App.device.ios && !App.device.standalone()
+      ? "On iPhone, add this app to your Home Screen for a focus room without browser bars."
+      : "The room opens full screen and keeps your screen awake.";
+  }
+
   App.views.focus = () => {
     const t = readTimer();
     $("presets").replaceChildren(...Object.entries(PRESETS).map(([id, [f, b]]) =>
       el("button", { type: "button", "aria-pressed": String(t.preset === id), "data-fk": `preset:${id}`,
+        "aria-label": `${f} minutes of focus, ${b} minute break`,
         onclick: () => {
           if (readTimer().endsAt) return toast("Pause or reset the timer first.");
-          store.set("timer", fresh(id, "focus", t.subject));
+          store.set("timer", fresh(id, "focus", t.subject, t.goal));
           App.render();
-        } }, `${f} + ${b} min`)));
+        } }, `${f} + ${b}`)));
     $("focusSubject").value = App.mySubjects().some((s) => s.id === t.subject) ? t.subject : "";
-    renderStats(); paintTimer();
+    if (document.activeElement !== $("focusGoal")) $("focusGoal").value = t.goal || "";
+    $("goalIdeas").replaceChildren(...store.get("tasks", []).filter((x) => !x.done).slice(0, 8).map((x) => el("option", { value: x.text })));
+    renderLobby(); renderStats(); paintTimer();
   };
 
-  $("startBtn").addEventListener("click", () => {
-    try { audio ||= new AudioContext(); audio.resume(); } catch { /* no sound on this device */ }
-    const t = readTimer();
-    store.set("timer", t.endsAt ? { ...t, left: remaining(t), endsAt: null } : { ...t, endsAt: Date.now() + t.left * 1000 });
-    paintTimer();
-  });
-  $("resetBtn").addEventListener("click", () => { const t = readTimer(); store.set("timer", fresh(t.preset, t.mode, t.subject)); paintTimer(); });
-  $("skipBtn").addEventListener("click", () => {
-    const t = readTimer();
-    store.set("timer", fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject));
-    paintTimer();
-  });
-  $("focusSubject").addEventListener("change", (e) => store.set("timer", { ...readTimer(), subject: e.target.value }));
+  const change = (next) => { store.set("timer", next); paintTimer(); };
+  const timer = {
+    PRESETS, read: readTimer, length, today: todayLog, paint: paintTimer,
+    watch: (fn) => watchers.add(fn),
+    start() { const t = readTimer(); if (!t.endsAt) change({ ...t, endsAt: Date.now() + t.left * 1000 }); else paintTimer(); },
+    pause() { const t = readTimer(); if (t.endsAt) change({ ...t, left: remaining(t), endsAt: null }); },
+    toggle() { if (readTimer().endsAt) timer.pause(); else timer.start(); },
+    reset() { const t = readTimer(); change(fresh(t.preset, t.mode, t.subject, t.goal)); },
+    skip() { const t = readTimer(); change(fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject, t.goal)); }
+  };
+  $("resetBtn").addEventListener("click", () => { timer.reset(); toast("Round reset"); });
+  $("skipBtn").addEventListener("click", timer.skip);
+  $("focusSubject").addEventListener("change", (e) => change({ ...readTimer(), subject: e.target.value }));
+  $("focusGoal").addEventListener("input", (e) => change({ ...readTimer(), goal: e.target.value }));
 
+  App.timer = timer;
   App.startTimerLoop = () => { paintTimer(); setInterval(paintTimer, 500); };
   App.buildScene = buildScene;
 })();

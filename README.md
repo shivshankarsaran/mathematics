@@ -8,13 +8,38 @@ sets up their own profile that stays on their own phone or computer.
 - **Home:** greeting, today's classes, exam countdown, a bookshelf of their papers, recent files, progress, notices
 - **Library:** their papers only, with search, filters, saved files, preview, download, share and a syllabus checklist
 - **Planner:** to-do list, own exam dates, weekly timetable
-- **Focus:** study timer with daily minutes, streak and a 7 day chart
+- **Focus room:** full-screen study timer with six moving scenes, background sounds you can mix, plus daily minutes, streak and a 7 day chart
 - **Profile:** change name, semester or electives; save and restore a backup
 - **App features:** install to home screen, offline opening, dark mode
 
 The subjects, files, classes and dates that come with it are **samples**. Replace them with yours.
 
 ---
+
+## The focus room
+
+Press **Start focusing** on the home page, or **Enter focus room** on the Focus page.
+
+- **Computer:** opens full screen. Keys: Space (start or pause), M (mute), F (full screen), S (scenes), left and right arrows (change scene), Esc (close).
+- **Android phone:** opens full screen in landscape.
+- **iPhone:** Safari does not let a website go full screen or lock rotation, so the room turns itself sideways. Added to the Home Screen, it has no browser bars. The flip button turns it the other way.
+- **Scenes:** Rainy night, Campfire, Sunset sea, Northern lights, Firefly forest, Deep space. They are drawn live by code (`scenes.js`), so there are no large video files and they work offline.
+- **Sounds:** rain, thunder, fire, sea waves, wind, night forest, deep hum and brown noise. They are generated on the device (`soundlab.js`) and can be mixed per scene.
+- **Rounds:** 15, 25, 50 or 90 minutes, with a break after each and a breathing guide during the break.
+
+The timer keeps counting if you leave the room. Moving scenes use more battery; switch **Moving background** off in the Scene menu if needed.
+
+### Using your own video or sound (optional)
+
+Make a folder called `media`, upload your clips there, and name them in `FOCUS_MEDIA` at the bottom of `data.js`:
+
+```js
+const FOCUS_MEDIA = {
+  rain: { video: "media/rain.mp4", sound: "media/rain.mp3" },
+};
+```
+
+Only use clips you are allowed to share. Keep them small (GitHub refuses files over 100 MB), and note that your own clips need internet.
 
 ## 1. Put it on GitHub
 
@@ -153,6 +178,9 @@ would share the same saved data. Separate them in `core.js` before doing that.
 |---|---|
 | index.html, style.css | Pages and design |
 | data.js | **Your content** |
+| room.js, room.css | The focus room |
+| scenes.js, scenes/ | Moving scenes and their preview pictures |
+| soundlab.js | Background sounds |
 | core.js, library.js, companion.js, profile.js, app.js | How the app works |
 | pwa.js, sw.js, manifest.webmanifest, icons/ | Install and offline support |
 

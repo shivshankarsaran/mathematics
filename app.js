@@ -86,7 +86,7 @@
   $("findBtn").addEventListener("click", App.library.focusSearch);
   document.addEventListener("keydown", (e) => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
-    if (e.key === "/" && !typing && !document.querySelector("dialog[open]")) {
+    if (e.key === "/" && !typing && !App.room.isOpen && !document.querySelector("dialog[open]")) {
       e.preventDefault();
       App.library.focusSearch();
     }
