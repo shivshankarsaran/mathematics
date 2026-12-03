@@ -6,7 +6,11 @@
   const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const minutes = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
   const clock = (t) => { const m = minutes(t); return `${(Math.floor(m / 60) % 12) || 12}:${pad(m % 60)} ${m < 720 ? "am" : "pm"}`; };
-  const classesOn = (day) => App.classes().filter((c) => c.day === DAYS[day]).sort((a, b) => minutes(a.time) - minutes(b.time));
+  // Your own entries (kept on this device) sit beside the classes your teacher listed
+  const validSlot = (x) => x && typeof x === "object" && DAYS.includes(x.day) && /^\d\d:\d\d$/.test(x.time) && typeof x.title === "string" && typeof x.id === "string";
+  const myTable = () => { const raw = store.get("mytable", []); return Array.isArray(raw) ? raw.filter(validSlot) : []; };
+  const classesOn = (day) => [...App.classes(), ...myTable().map((x) => ({ ...x, mine: true }))]
+    .filter((c) => c.day === DAYS[day]).sort((a, b) => minutes(a.time) - minutes(b.time) || (a.mine ? 1 : 0) - (b.mine ? 1 : 0));
   const listOf = (words) => words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
   // Elective boxes still empty in the current semester
   const unpicked = () => App.papers(App.semester()).filter((p) => !p.subject && App.optionsFor(p.sem, p.slot).length);
@@ -70,18 +74,23 @@
     const left = classesOn(now.getDay()).filter((c) => minutes(c.end || c.time) > hour * 60).length;
     $("skyLine").textContent = [
       exam ? `${exam.info ? `${exam.info.name} ${exam.title.charAt(0).toLowerCase()}${exam.title.slice(1)}` : exam.title} is ${inDays(exam.days)}.` : "",
-      left ? `${left} ${left === 1 ? "class" : "classes"} left today.` : "",
+      left ? `${left} ${left === 1 ? "thing" : "things"} left on today's timetable.` : "",
       open ? `${open} ${open === 1 ? "task" : "tasks"} to finish.` : ""
     ].filter(Boolean).join(" ") || "Your notes, classes and plans in one place.";
   }
 
   /* ---------- Home blocks ---------- */
-  function classRow(c, status) {
+  function classRow(c, status, editable) {
     const s = byId.get(c.subject);
-    return el("li", { class: `slot ${status || ""}`, style: tint(s) },
-      el("time", {}, clock(c.time)),
-      el("a", { href: s ? `#subject=${encodeURIComponent(s.id)}` : "#library" },
-        el("b", {}, s?.name || c.subject), el("span", {}, [c.end && `Until ${clock(c.end)}`, c.room].filter(Boolean).join(", "))),
+    const detail = [c.mine && s && c.title !== s.name ? s.name : "", c.end && `Until ${clock(c.end)}`, c.room].filter(Boolean).join(", ");
+    const text = [el("b", {}, c.mine ? c.title : s?.name || c.subject), el("span", {}, detail)];
+    const card = c.mine
+      ? el("div", { class: "slot-card mine" }, ...text, editable && el("div", { class: "slot-actions" },
+        el("button", { type: "button", class: "link-btn", "data-fk": `slot-edit:${c.id}`, "aria-label": `Edit ${c.title}`, onclick: () => editSlot(c) }, "Edit"),
+        el("button", { type: "button", class: "link-btn", "data-fk": `slot-del:${c.id}`, "aria-label": `Remove ${c.title}`, onclick: () => removeSlot(c) }, "Remove")))
+      : el("a", { href: s ? `#subject=${encodeURIComponent(s.id)}` : "#library" }, ...text);
+    return el("li", { class: `slot ${status || ""}${c.mine ? " is-mine" : ""}`, style: tint(s) },
+      el("time", {}, clock(c.time)), card,
       status === "now" && el("em", {}, "Now"), status === "next" && el("em", {}, "Next"));
   }
 
@@ -93,9 +102,9 @@
     const fill = (content) => $("today").replaceChildren(...[content, note].filter(Boolean));
     if (!list.length) {
       const offset = [1, 2, 3, 4, 5, 6, 7].find((n) => classesOn((now.getDay() + n) % 7).length);
-      return fill(hint(offset
-        ? `No classes today. Next up is ${FULL_DAYS[(now.getDay() + offset) % 7]} at ${clock(classesOn((now.getDay() + offset) % 7)[0].time)}.`
-        : "No classes have been added for your semester yet."));
+      return fill(offset
+        ? hint(`Nothing planned today. Next up is ${FULL_DAYS[(now.getDay() + offset) % 7]} at ${clock(classesOn((now.getDay() + offset) % 7)[0].time)}.`)
+        : hint("No classes or plans yet. Build your own weekly timetable.", "Make my timetable", "#planner"));
     }
     let nextFound = false;
     fill(el("ol", { class: "timeline" }, list.map((c) => {
@@ -227,9 +236,64 @@
     $("week").style.setProperty("--days", days.length);
     $("week").replaceChildren(...days.map((d) => el("div", { class: `day${d === pickedDay ? " picked" : ""}${d === today ? " is-today" : ""}` },
       el("h3", {}, FULL_DAYS[d]),
-      classesOn(d).length ? el("ol", {}, classesOn(d).map((c) => classRow(c))) : el("p", { class: "free" }, "No classes"))));
-    $("weekNote").textContent = electiveNote();
+      classesOn(d).length ? el("ol", {}, classesOn(d).map((c) => classRow(c, "", true))) : el("p", { class: "free" }, "Nothing planned"))));
+    const mine = myTable().length;
+    $("weekNote").textContent = [electiveNote(), mine ? "" : "Tap Add my own to build your personal timetable. It stays on this device."].filter(Boolean).join(" ");
   }
+
+  /* ---------- Your own timetable ---------- */
+  const slotForm = $("slotForm");
+  function openSlotForm(entry) {
+    slotForm.hidden = false;
+    slotForm.reset();
+    slotForm.elements.id.value = entry?.id || "";
+    $("slotHeading").textContent = entry ? "Edit this entry" : "Add to my timetable";
+    slotForm.elements.title.value = entry?.title || "";
+    slotForm.elements.subject.value = byId.has(entry?.subject) ? entry.subject : "";
+    slotForm.elements.room.value = entry?.room || "";
+    slotForm.elements.time.value = entry?.time || "";
+    slotForm.elements.end.value = entry?.end || "";
+    slotForm.querySelectorAll('input[name="days"]').forEach((box) => { box.checked = entry ? box.value === entry.day : box.value === DAYS[pickedDay]; });
+    $("addSlotBtn").setAttribute("aria-expanded", "true");
+    slotForm.elements.title.focus({ preventScroll: false });
+    slotForm.scrollIntoView({ block: "nearest", behavior: App.calm() ? "auto" : "smooth" });
+  }
+  function closeSlotForm() {
+    slotForm.hidden = true;
+    $("addSlotBtn").setAttribute("aria-expanded", "false");
+    $("addSlotBtn").focus({ preventScroll: true });
+  }
+  function editSlot(entry) { openSlotForm(entry); }
+  function removeSlot(entry) {
+    store.set("mytable", myTable().filter((x) => x.id !== entry.id));
+    App.render();
+    toast("Removed from your timetable");
+    $("addSlotBtn").focus({ preventScroll: true });
+  }
+  $("addSlotBtn").addEventListener("click", () => (slotForm.hidden ? openSlotForm() : closeSlotForm()));
+  $("slotCancel").addEventListener("click", closeSlotForm);
+  slotForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = slotForm.elements;
+    const subject = f.subject.value;
+    const title = f.title.value.trim() || byId.get(subject)?.name || "";
+    const chosen = [...slotForm.querySelectorAll('input[name="days"]:checked')].map((box) => box.value);
+    if (!title) return toast("Give it a name or choose a subject.");
+    if (!chosen.length) return toast("Pick at least one day.");
+    if (!f.time.value) return toast("Add a start time.");
+    if (f.end.value && minutes(f.end.value) <= minutes(f.time.value)) return toast("The end time must come after the start time.");
+    const editing = f.id.value;
+    const kept = myTable().filter((x) => x.id !== editing);
+    if (kept.length + chosen.length > 150) return toast("That is a lot of entries. Remove a few first.");
+    const added = chosen.map((day) => ({ id: newId(), day, time: f.time.value, end: f.end.value, title, subject, room: f.room.value.trim() }));
+    store.set("mytable", [...kept, ...added]);
+    pickedDay = DAYS.indexOf(chosen[0]);
+    slotForm.hidden = true;
+    $("addSlotBtn").setAttribute("aria-expanded", "false");
+    App.render();
+    toast(editing ? "Entry updated" : chosen.length > 1 ? `Added to ${chosen.length} days` : "Added to your timetable");
+    $("addSlotBtn").focus({ preventScroll: true });
+  });
 
   App.views.planner = () => {
     renderTasks(); renderWeek();
@@ -324,14 +388,33 @@
     ].filter(Boolean));
   }
 
+  const lobbyClip = $("lobbyVideo");
+  lobbyClip.addEventListener("playing", () => lobbyClip.classList.add("live"));
+  lobbyClip.addEventListener("error", () => { lobbyClip.hidden = true; });
+  // The preview only plays while it is on screen
+  if ("IntersectionObserver" in window) new IntersectionObserver(([seen]) => {
+    if (seen.isIntersecting && lobbyClip.getAttribute("src")) lobbyClip.play().catch(() => {}); else lobbyClip.pause();
+  }).observe(lobbyClip);
+
   function renderLobby() {
     const current = App.room.prefs().scene;
-    const scene = Scenes.list.find((s) => s.id === current);
+    const scenes = App.room.scenes;
+    const scene = scenes.find((s) => s.id === current) || scenes[0];
     $("lobbyArt").src = `scenes/${scene.id}.jpg`;
     $("lobbyScene").textContent = scene.name;
-    $("sceneStrip").replaceChildren(...Scenes.list.map((s) => el("button", { type: "button", "aria-pressed": String(s.id === current),
+    const clip = App.room.clipOf(scene);
+    if (clip && !App.calm() && !navigator.connection?.saveData) {
+      if (lobbyClip.getAttribute("src") !== clip) { lobbyClip.classList.remove("live"); lobbyClip.src = clip; }
+      lobbyClip.hidden = false;
+    } else {
+      lobbyClip.pause();
+      lobbyClip.classList.remove("live");
+      lobbyClip.hidden = true;
+      lobbyClip.removeAttribute("src");
+    }
+    $("sceneStrip").replaceChildren(...scenes.map((s) => el("button", { type: "button", "aria-pressed": String(s.id === current),
       "data-fk": `scene:${s.id}`, onclick: () => App.room.setScene(s.id) },
-      el("img", { src: `scenes/${s.id}.jpg`, alt: "", width: "960", height: "540" }), el("span", {}, s.name))));
+      el("img", { src: `scenes/${s.id}.jpg`, alt: "", width: "960", height: "540", loading: "lazy" }), el("span", {}, s.name))));
     $("roomTip").textContent = App.device.ios && !App.device.standalone()
       ? "On iPhone, add this app to your Home Screen for a focus room without browser bars."
       : "The room opens full screen and keeps your screen awake.";

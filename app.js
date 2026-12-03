@@ -32,7 +32,7 @@
     document.querySelectorAll("[data-subjects]").forEach((select) => {
       if (select.dataset.signature === signature) return;
       const value = select.value;
-      select.replaceChildren(new Option("Any subject", ""), ...mine.map((s) => new Option(s.name, s.id)));
+      select.replaceChildren(new Option(select.dataset.none || "Any subject", ""), ...mine.map((s) => new Option(s.name, s.id)));
       select.value = mine.some((s) => s.id === value) ? value : "";
       select.dataset.signature = signature;
     });

@@ -1,4 +1,4 @@
-/* The focus room: a full-screen study space with a moving scene, sound and timer */
+/* The focus room: a full-screen study space with a moving scene, real recorded sound and a timer */
 "use strict";
 (() => {
   const { $, el, icon, store, byId, pad } = App;
@@ -7,8 +7,42 @@
   const broken = new Set(); // clips that failed to load
   const isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
   const unit = (v, fallback) => Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
-  const sceneOf = (id) => Scenes.list.find((s) => s.id === id) || Scenes.list[0];
   let isOpen = false;
+
+  /* ---------- What the room is made of ---------- */
+  // Recorded sounds live in the sounds folder. "synth" is the drawn-by-code sound used if a file can't be loaded.
+  const SOUNDS = {
+    rainWindow: { label: "Rain on glass", file: "rain_window", synth: "rain" },
+    rainRoof: { label: "Rain on a roof", file: "rain_roof", synth: "rain" },
+    rainLeaves: { label: "Rain on leaves", file: "rain_leaves", synth: "rain" },
+    thunder: { label: "Distant thunder", file: "thunder", shot: true },
+    fireCamp: { label: "Campfire", file: "fire_camp", synth: "fire" },
+    fireplace: { label: "Fireplace", file: "fireplace_indoor", synth: "fire" },
+    ocean: { label: "Ocean shore", file: "ocean_shore", synth: "waves" },
+    wind: { label: "Wind in trees", file: "wind_trees", synth: "wind" },
+    crickets: { label: "Night crickets", file: "crickets_night", synth: "crickets" },
+    birds: { label: "Morning birds", file: "birds_morning" },
+    stream: { label: "Small stream", file: "stream_small" },
+    cafe: { label: "Café murmur", file: "cafe_murmur" },
+    hum: { label: "Deep hum", synth: "hum" },
+    brown: { label: "Brown noise", synth: "brown" }
+  };
+  const VIDEO_SCENES = [
+    { id: "tokyo", name: "Neon rain", note: "A rainy Tokyo street, from a window", accent: "#86e4ff", video: "scenes/tokyo.mp4", mix: { rainWindow: .8, thunder: .25 } },
+    { id: "nyc", name: "Skyline rain", note: "Rain over the city, lamp on", accent: "#ffc674", video: "scenes/nyc.mp4", mix: { rainRoof: .72, thunder: .3 } },
+    { id: "autumn", name: "Autumn porch", note: "A lantern on a log cabin porch", accent: "#ffb45e", video: "scenes/autumn.mp4", mix: { rainLeaves: .78, wind: .2 } },
+    { id: "garden", name: "Zen garden", note: "Cherry blossom and a koi pond", accent: "#ffb8d2", video: "scenes/garden.mp4", mix: { rainLeaves: .5, stream: .35, birds: .14 } },
+    { id: "winter", name: "Snowy cabin", note: "A quiet winter night by the lake", accent: "#bcd9ff", video: "scenes/winter.mp4", mix: { fireplace: .55, wind: .45 } }
+  ];
+  const LIVE_MIX = {
+    fire: { fireCamp: .85, crickets: .3 },
+    ocean: { ocean: .85, wind: .12 },
+    aurora: { wind: .6, hum: .2 },
+    space: { hum: .75, brown: .22 }
+  };
+  const SCENES = [...VIDEO_SCENES, ...Scenes.list.map((s) => ({ ...s, note: "Drawn live on your screen", live: true, mix: LIVE_MIX[s.id] || {} }))];
+  const sceneOf = (id) => SCENES.find((s) => s.id === id) || SCENES[0];
+  const clipOf = (scene) => { const v = MEDIA[scene.id]?.video || scene.video; return v && !broken.has(v) ? v : null; };
 
   /* ---------- Your choices, kept on this device ---------- */
   function prefs() {
@@ -20,23 +54,31 @@
       muted: p.muted === true,
       motion: typeof p.motion === "boolean" ? p.motion : !App.calm(),
       small: p.small === true,
-      mixes: isObject(p.mixes) ? p.mixes : {}
+      dim: unit(p.dim, .18),
+      sounds: isObject(p.sounds) ? p.sounds : {}
     };
   }
   const save = (changes) => store.set("room", { ...prefs(), ...changes });
   const ownSound = (id) => { const src = MEDIA[id]?.sound; return src && !broken.has(src) ? src : null; };
+  // The sounds playing in a scene: your own mix if you changed it, otherwise the scene's usual one
   function mixFor(id) {
-    const saved = prefs().mixes[id];
-    const usual = ownSound(id) ? { own: .8 } : sceneOf(id).mix;
-    const names = [...Object.keys(SoundLab.names), ...(ownSound(id) ? ["own"] : [])];
-    return Object.fromEntries(names.map((n) => [n, unit(saved?.[n], usual[n] || 0)]));
+    const saved = prefs().sounds[id];
+    if (isObject(saved)) {
+      const mix = {};
+      for (const [name, level] of Object.entries(saved)) if ((SOUNDS[name] || name === "own") && Number.isFinite(level)) mix[name] = unit(level, 0);
+      if (ownSound(id) || !("own" in mix)) return mix;
+      delete mix.own;
+      return mix;
+    }
+    return ownSound(id) ? { own: .8 } : { ...sceneOf(id).mix };
   }
+  const labelOf = (name) => name === "own" ? "Your recording" : SOUNDS[name]?.label || name;
 
   /* ---------- Sound ---------- */
   const Sound = (() => {
     let ctx = null, master = null, worker = null, noWorker = false, active = false, wanted = {}, own = null;
-    let volume = .8, muted = false, restTimer;
-    const making = new Map(), waiting = new Map(), playing = new Map(), tracks = new Map();
+    let volume = .8, muted = false, restTimer, strikeTimer, onStrike = null;
+    const buffers = new Map(), waiting = new Map(), playing = new Map(), tracks = new Map(), shots = new Set();
     const loudness = (v) => Math.pow(v, 1.6);
     function glide(param, value, seconds) {
       param.cancelScheduledValues(ctx.currentTime);
@@ -63,7 +105,17 @@
       return true;
     }
 
-    // Sounds are built in the background so the screen never stutters
+    // Recordings are downloaded once, decoded, and kept for the rest of the visit
+    const decode = (bytes) => new Promise((resolve, reject) => {
+      const started = ctx.decodeAudioData(bytes, resolve, reject); // older Safari wants callbacks
+      if (started?.then) started.then(resolve, reject);
+    });
+    async function recording(file) {
+      const response = await fetch(`sounds/${file}.m4a`);
+      if (!response.ok) throw new Error(`Could not load ${file}`);
+      return decode(await response.arrayBuffer());
+    }
+    // The built-in made-up version, built in the background so the screen never stutters
     function buildHere(name) {
       setTimeout(() => {
         const job = waiting.get(name);
@@ -72,37 +124,46 @@
         waiting.delete(name);
       }, 60);
     }
-    function build(name) {
-      if (!making.has(name)) {
-        const job = new Promise((resolve, reject) => {
-          waiting.set(name, { resolve, reject });
-          if (!worker && !noWorker) {
-            try {
-              worker = new Worker("soundlab.js");
-              worker.onmessage = ({ data }) => {
-                const asked = waiting.get(data.name);
-                waiting.delete(data.name);
-                if (data.error) asked?.reject(new Error(data.error));
-                else asked?.resolve(data);
-              };
-              worker.onerror = () => { noWorker = true; worker = null; [...waiting.keys()].forEach(buildHere); };
-            } catch { noWorker = true; } // happens when the page is opened straight from a folder
-          }
-          if (worker) worker.postMessage({ name });
-          else buildHere(name);
-        }).then((data) => {
-          const buffer = ctx.createBuffer(2, data.channels[0].length, data.rate);
-          data.channels.forEach((samples, i) => buffer.getChannelData(i).set(samples));
-          return { buffer, gusts: data.gusts, strikes: data.strikes };
-        });
-        job.catch(() => making.delete(name));
-        making.set(name, job);
+    function synth(name) {
+      return new Promise((resolve, reject) => {
+        waiting.set(name, { resolve, reject });
+        if (!worker && !noWorker) {
+          try {
+            worker = new Worker("soundlab.js");
+            worker.onmessage = ({ data }) => {
+              const asked = waiting.get(data.name);
+              waiting.delete(data.name);
+              if (data.error) asked?.reject(new Error(data.error));
+              else asked?.resolve(data);
+            };
+            worker.onerror = () => { noWorker = true; worker = null; [...waiting.keys()].forEach(buildHere); };
+          } catch { noWorker = true; } // happens when the page is opened straight from a folder
+        }
+        if (worker) worker.postMessage({ name });
+        else buildHere(name);
+      }).then((data) => {
+        const buffer = ctx.createBuffer(2, data.channels[0].length, data.rate);
+        data.channels.forEach((samples, i) => buffer.getChannelData(i).set(samples));
+        return buffer;
+      });
+    }
+    function buffer(name) {
+      if (!buffers.has(name)) {
+        const info = SOUNDS[name];
+        const job = (info.file ? recording(info.file) : Promise.reject(new Error("no file")))
+          .catch((error) => {
+            if (!info.synth) throw error;
+            console.warn(`${info.label}: using the built-in sound instead`, error);
+            return synth(info.synth);
+          });
+        job.catch(() => buffers.delete(name));
+        buffers.set(name, job);
       }
-      return making.get(name);
+      return buffers.get(name);
     }
     const busy = (name, on) => $("faders").querySelector(`[data-layer="${name}"]`)?.classList.toggle("busy", on);
 
-    // Your own recording from the media folder
+    // Your own recording from the media folder (plays from the file, so long ones are fine)
     function updateOwn() {
       const level = active ? wanted.own || 0 : 0;
       tracks.forEach((track, src) => { if (src !== own || !level) track.audio.pause(); });
@@ -121,8 +182,44 @@
       track.audio.play().catch(() => {});
     }
 
+    // Thunder is not a loop: it rolls in now and then, a moment after the lightning
+    function planStrike(first) {
+      clearTimeout(strikeTimer);
+      strikeTimer = 0;
+      if (!active || !(wanted.thunder > 0)) return;
+      strikeTimer = setTimeout(() => strike(), first ? 5000 + Math.random() * 6000 : 28000 + Math.random() * 45000);
+    }
+    async function strike() {
+      strikeTimer = 0;
+      const level = active ? wanted.thunder || 0 : 0;
+      if (!level) return;
+      let sound;
+      try { sound = await buffer("thunder"); }
+      catch (error) { console.warn("Thunder could not be loaded", error); return planStrike(false); }
+      if (!active || !wanted.thunder) return;
+      const size = .65 + Math.random() * .35, delay = 1.3 + Math.random() * 2.2;
+      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      source.buffer = sound;
+      source.playbackRate.value = .93 + Math.random() * .14;
+      gain.gain.value = loudness(Math.min(1, level * size));
+      source.connect(gain);
+      gain.connect(master);
+      source.start(ctx.currentTime + delay);
+      shots.add(source);
+      source.onended = () => shots.delete(source);
+      onStrike?.(size); // the lightning comes first
+      planStrike(false);
+    }
+
     async function update(name) {
       if (name === "own") return updateOwn();
+      if (name === "thunder") {
+        const level = active ? wanted.thunder || 0 : 0;
+        if (level > 0 && !strikeTimer) planStrike(true);
+        if (level <= 0) { clearTimeout(strikeTimer); strikeTimer = 0; }
+        if (level > 0) buffer("thunder").catch(() => {}); // ready before the first rumble
+        return;
+      }
       const level = active ? wanted[name] || 0 : 0;
       const now = playing.get(name);
       if (now) {
@@ -132,25 +229,23 @@
         now.source.stop(ctx.currentTime + .7);
         return;
       }
-      if (level <= 0) return;
+      if (level <= 0 || !SOUNDS[name]) return;
       let sound;
       busy(name, true);
-      try { sound = await build(name); }
-      catch (error) { console.warn(`The ${name} sound could not be made`, error); return; }
+      try { sound = await buffer(name); }
+      catch (error) { console.warn(`${labelOf(name)} could not be loaded`, error); return; }
       finally { busy(name, false); }
       const latest = active ? wanted[name] || 0 : 0;
       if (!latest || playing.has(name)) return;
       const source = ctx.createBufferSource(), gain = ctx.createGain();
-      source.buffer = sound.buffer;
+      source.buffer = sound;
       source.loop = true;
       gain.gain.value = 0;
       source.connect(gain);
       gain.connect(master);
-      // thunder starts close to its first strike, so the first rumble isn't far off
-      const offset = name === "thunder" ? 4 : Math.random() * sound.buffer.duration;
-      source.start(0, offset);
+      source.start(0, Math.random() * sound.duration); // a different starting point each visit
       glide(gain.gain, loudness(latest), 1.5);
-      playing.set(name, { source, gain, sound, offset, started: ctx.currentTime });
+      playing.set(name, { source, gain });
     }
 
     function applyVolume() {
@@ -166,7 +261,7 @@
         wanted = { ...mix };
         own = recording;
         applyVolume();
-        new Set([...Object.keys(wanted), ...playing.keys(), "own"]).forEach(update);
+        new Set([...Object.keys(wanted), ...playing.keys(), "own", "thunder"]).forEach(update);
       },
       layer(name, level) { wanted[name] = level; if (active) update(name); },
       volume(level, quiet) { volume = level; muted = quiet; applyVolume(); },
@@ -176,9 +271,13 @@
         active = false;
         glide(master.gain, 0, .4);
         clearTimeout(restTimer);
+        clearTimeout(strikeTimer);
+        strikeTimer = 0;
         restTimer = setTimeout(() => {
           playing.forEach((p) => p.source.stop());
           playing.clear();
+          shots.forEach((s) => { try { s.stop(); } catch { /* already finished */ } });
+          shots.clear();
           tracks.forEach((t) => t.audio.pause());
           ctx.suspend().catch(() => {});
           session("auto");
@@ -204,34 +303,19 @@
           if (!active) setTimeout(() => !active && ctx.suspend().catch(() => {}), 3200);
         }).catch(() => {});
       },
-      // Lets the picture follow the sound: lightning before thunder, trees bending with gusts
-      weather() {
-        const sky = { flash: 0, gust: null };
-        if (!ctx || !active) return sky;
-        playing.forEach((p, name) => {
-          const at = (ctx.currentTime - p.started + p.offset) % p.sound.buffer.duration;
-          if (p.sound.gusts) sky.gust = p.sound.gusts[Math.floor(at * 10) % p.sound.gusts.length];
-          if (!p.sound.strikes || muted) return;
-          for (const strike of p.sound.strikes) {
-            const since = at - (strike.t - .55); // light arrives first
-            if (since < 0 || since > 1) continue;
-            const shape = Math.exp(-since * 9) + .6 * Math.exp(-Math.pow((since - .36) / .05, 2));
-            sky.flash = Math.max(sky.flash, Math.min(.8, shape * strike.size * (wanted[name] || 0)));
-          }
-        });
-        return sky;
-      },
-      status: () => ({ context: ctx?.state || "none", active, layers: [...playing.keys()], volume: master?.gain.value ?? 0 })
+      strike,
+      set onStrike(fn) { onStrike = fn; },
+      status: () => ({ context: ctx?.state || "none", active, layers: [...playing.keys()], thunder: strikeTimer !== 0 || shots.size > 0,
+        volume: master?.gain.value ?? 0, loaded: [...buffers.keys()] })
     };
   })();
 
   /* ---------- The moving picture ---------- */
   let renderer = null, tried = false, breeze = 0, switchTimer;
   function beforeFrame(env, dt) {
-    const sky = Sound.weather();
     breeze += dt;
-    env.flash = App.calm() ? 0 : sky.flash;
-    const target = sky.gust ?? .45 + .3 * Math.sin(breeze * .31) * Math.sin(breeze * .13 + 1);
+    env.flash = 0;
+    const target = .45 + .3 * Math.sin(breeze * .31) * Math.sin(breeze * .13 + 1);
     env.gust += (target - env.gust) * Math.min(1, dt * 2);
   }
   function painter() {
@@ -244,35 +328,38 @@
   function showScene() {
     if (!isOpen) return;
     const { scene: id, motion } = prefs();
-    const clip = MEDIA[id]?.video && !broken.has(MEDIA[id].video) ? MEDIA[id].video : null;
+    const scene = sceneOf(id), clip = clipOf(scene);
     video.hidden = !clip;
     if (clip) {
-      if (video.getAttribute("src") !== clip) video.src = clip;
+      if (video.getAttribute("src") !== clip) { video.classList.remove("live"); video.src = clip; }
       if (motion) video.play().catch(() => {});
-      else video.pause();
+      else { video.pause(); video.classList.remove("live"); }
     } else if (video.hasAttribute("src")) {
       video.pause();
+      video.classList.remove("live");
       video.removeAttribute("src");
       video.load();
     }
-    const draw = clip ? null : painter();
+    const draw = !clip && scene.live ? painter() : null;
     canvas.hidden = !draw;
     if (!draw) return renderer?.pause(); // the still picture underneath stays visible
     if (!draw.show(id)) { canvas.hidden = true; return draw.pause(); }
     if (motion && !document.hidden) draw.play();
     else draw.pause();
   }
+  video.addEventListener("playing", () => video.classList.add("live"));
   video.addEventListener("error", () => { const src = video.getAttribute("src"); if (src) { broken.add(src); showScene(); } });
   function playScene() {
     const { scene } = prefs();
     Sound.play(mixFor(scene), ownSound(scene));
-    if (!$("soundPanel").hidden) paintSound();
+    if (isOpen && !$("soundPanel").hidden) paintSound();
   }
   function dressRoom() {
     const scene = sceneOf(prefs().scene);
     room.style.setProperty("--accent", scene.accent);
     room.dataset.scene = scene.id;
     $("roomPoster").src = `scenes/${scene.id}.jpg`;
+    $("roomCaption").replaceChildren(el("b", {}, scene.name), el("span", {}, scene.note));
     $("sceneTiles").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.scene === scene.id)));
   }
   function setScene(id) {
@@ -289,6 +376,14 @@
     }
     App.render();
   }
+  // Lightning: a quick pale flash over the picture, matched to the thunder that follows
+  Sound.onStrike = (size) => {
+    if (!isOpen || App.calm() || prefs().muted || !$("roomBolt").animate) return;
+    $("roomBolt").animate([
+      { opacity: 0 }, { opacity: .5 * size, offset: .05 }, { opacity: .08, offset: .14 },
+      { opacity: .38 * size, offset: .22 }, { opacity: 0 }
+    ], { duration: 900, easing: "ease-out" });
+  };
 
   /* ---------- Full screen, landscape and staying awake ---------- */
   const fullElement = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -407,9 +502,6 @@
     else [...text].forEach((c, i) => { if (before[i] !== c) box.children[i].replaceWith(glyph(c)); });
     box.dataset.text = text;
   }
-  const TICKS = 120;
-  $("roomTicks").innerHTML = Array.from({ length: TICKS }, (_, i) =>
-    `<line x1="200" y1="${i % 10 === 0 ? 20 : 24}" x2="200" y2="38" transform="rotate(${i * 360 / TICKS} 200 200)"/>`).join("");
 
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
   function paint(t, left, text) {
@@ -417,8 +509,7 @@
     const total = App.timer.length(t), done = 1 - left / total, running = !!t.endsAt;
     paintDigits(text);
     $("roomDigits").setAttribute("aria-label", `${count(Math.floor(left / 60), "minute")} ${count(left % 60, "second")} left`);
-    const lit = Math.round(done * TICKS);
-    [...$("roomTicks").children].forEach((tick, i) => tick.classList.toggle("on", i < lit));
+    $("roomArc").style.strokeDashoffset = String(100 - done * 100);
     $("roomHead").style.transform = `rotate(${done * 360}deg)`;
     room.dataset.mode = t.mode;
     room.classList.toggle("running", running);
@@ -441,20 +532,13 @@
     const now = new Date();
     $("roomClock").textContent = `${now.getHours() % 12 || 12}:${pad(now.getMinutes())} ${now.getHours() < 12 ? "am" : "pm"}`;
     const today = App.timer.today();
-    $("roomToday").textContent = today.sessions ? `${count(today.sessions, "round")} and ${count(today.min, "minute")} today` : "First round of the day";
+    $("roomToday").textContent = today.sessions ? `${count(today.sessions, "round")}, ${count(today.min, "minute")} today` : "First round of the day";
     const dots = Math.max(4, Math.min(12, today.sessions + 1));
     if ($("roomDots").children.length !== dots) $("roomDots").replaceChildren(...Array.from({ length: dots }, () => el("i")));
     [...$("roomDots").children].forEach((dot, i) => dot.classList.toggle("on", i < today.sessions));
   }
 
-  /* ---------- Scene and sound panels ---------- */
-  function paintScenes() {
-    const { scene, motion } = prefs();
-    $("sceneTiles").replaceChildren(...Scenes.list.map((s) => el("button", { type: "button", class: "tile", "data-scene": s.id,
-      "aria-pressed": String(s.id === scene), onclick: () => setScene(s.id) },
-      el("img", { src: `scenes/${s.id}.jpg`, alt: "" }), el("span", {}, s.name))));
-    $("motionToggle").checked = motion;
-  }
+  /* ---------- The drawer: scenes and sound ---------- */
   // A slider that still works when the room is turned on its side
   function fader(name, label, value, change) {
     const bar = el("div", { class: "fader", role: "slider", tabindex: "0", "aria-label": label, "aria-valuemin": "0", "aria-valuemax": "100" },
@@ -484,17 +568,51 @@
     set(value, false);
     return el("div", { class: "fader-row", "data-layer": name }, el("span", { "aria-hidden": "true" }, label), bar);
   }
+
+  function paintScenes() {
+    const { scene, motion, dim } = prefs();
+    $("sceneTiles").replaceChildren(...SCENES.map((s) => el("button", { type: "button", class: "tile", "data-scene": s.id,
+      "aria-pressed": String(s.id === scene), onclick: () => setScene(s.id) },
+      el("img", { src: `scenes/${s.id}.jpg`, alt: "", loading: "lazy" }),
+      el("span", {}, s.name, el("small", {}, clipOf(s) ? "Video" : "Live")))));
+    $("motionToggle").checked = motion;
+    $("dimBox").replaceChildren(fader("dim", "Dim the scene", dim / .7, (v) => { save({ dim: v * .7 }); paintDim(); }));
+  }
+  const paintDim = () => { $("roomDim").style.opacity = String(prefs().dim); };
+
+  const setMix = (scene, mix) => { const p = prefs(); save({ sounds: { ...p.sounds, [scene]: mix } }); };
   function setLayer(name, level) {
-    const p = prefs();
-    save({ mixes: { ...p.mixes, [p.scene]: { ...mixFor(p.scene), [name]: level } } });
+    const { scene } = prefs();
+    setMix(scene, { ...mixFor(scene), [name]: level });
     Sound.layer(name, level);
   }
+  function addLayer(name) {
+    const { scene } = prefs();
+    setMix(scene, { ...mixFor(scene), [name]: .55 });
+    Sound.layer(name, .55);
+    paintSound();
+    $("faders").querySelector(`[data-layer="${name}"] .fader`)?.focus({ preventScroll: true });
+  }
+  function removeLayer(name) {
+    const { scene } = prefs(), mix = mixFor(scene);
+    delete mix[name];
+    setMix(scene, mix);
+    Sound.layer(name, 0);
+    paintSound();
+    ($("faders").querySelector(".fader-row:not([data-layer=master]) .fader") || $("faders").querySelector(".fader"))?.focus({ preventScroll: true });
+  }
   function paintSound() {
-    const p = prefs();
-    $("faders").replaceChildren(
-      fader("master", "Volume", p.volume, (v) => { save({ volume: v, muted: false }); Sound.volume(v, false); paintMute(); }),
-      ...Object.entries(mixFor(p.scene)).map(([name, level]) =>
-        fader(name, name === "own" ? "Your recording" : SoundLab.names[name], level, (v) => setLayer(name, v))));
+    const p = prefs(), mix = mixFor(p.scene);
+    const rows = Object.entries(mix).map(([name, level]) => {
+      const row = fader(name, labelOf(name), level, (v) => setLayer(name, v));
+      row.append(el("button", { type: "button", class: "x", "aria-label": `Remove ${labelOf(name)}`, onclick: () => removeLayer(name) }, icon("close")));
+      return row;
+    });
+    $("faders").replaceChildren(fader("master", "Volume", p.volume, (v) => { save({ volume: v, muted: false }); Sound.volume(v, false); paintMute(); }), ...rows);
+    if (!rows.length) $("faders").append(el("p", { class: "empty" }, "Silent. Add a sound below."));
+    const free = Object.keys(SOUNDS).filter((n) => !(n in mix));
+    $("soundAdd").replaceChildren(...free.map((n) => el("button", { type: "button", class: "chip", onclick: () => addLayer(n) }, icon("plus"), SOUNDS[n].label)));
+    $("soundAddHead").hidden = !free.length;
   }
   function paintMute() {
     const { muted } = prefs();
@@ -508,17 +626,21 @@
     Sound.resume();
     paintMute();
   }
+  const panelOpen = () => !$("roomDrawer").hidden;
   function showPanel(id) {
-    for (const [panel, button] of [["scenePanel", "roomScenesBtn"], ["soundPanel", "roomSoundBtn"]]) {
+    const open = !!id;
+    $("roomDrawer").hidden = !open;
+    room.classList.toggle("has-drawer", open);
+    for (const [panel, button, tab] of [["scenePanel", "roomScenesBtn", "tabScenes"], ["soundPanel", "roomSoundBtn", "tabSound"]]) {
       $(panel).hidden = panel !== id;
       $(button).setAttribute("aria-expanded", String(panel === id));
+      $(tab).setAttribute("aria-pressed", String(panel === id));
     }
     if (id === "scenePanel") paintScenes();
     if (id === "soundPanel") paintSound();
     wakeHud();
   }
-  const togglePanel = (id) => showPanel($(id).hidden ? id : null);
-  const panelOpen = () => !$("scenePanel").hidden || !$("soundPanel").hidden;
+  const togglePanel = (id) => showPanel($(id).hidden || !panelOpen() ? id : null);
 
   /* ---------- End of a round ---------- */
   function roundDone(finished) {
@@ -567,6 +689,7 @@
     // Sound and full screen are asked for first, while the tap still counts
     Sound.volume(p.volume, p.muted);
     playScene();
+    $("lobbyVideo")?.pause();
     room.hidden = false;
     room.classList.add("arriving");
     room.classList.toggle("small", p.small);
@@ -585,6 +708,7 @@
     setTimeout(arrive, 900);
     history.pushState({ ...history.state, room: true }, "");
     dressRoom();
+    paintDim();
     paintFull();
     paintMute();
     showPanel(null);
@@ -610,7 +734,7 @@
     renderer?.pause();
     video.pause();
     room.hidden = true;
-    room.classList.remove("idle", "switching", "turned", "turn-left");
+    room.classList.remove("idle", "switching", "turned", "turn-left", "has-drawer");
     root.classList.remove("in-room");
     tint();
     behind().forEach((n) => (n.inert = false));
@@ -628,12 +752,15 @@
   $("roomSkip").addEventListener("click", () => { $("roomDone").hidden = true; App.timer.skip(); });
   $("roomScenesBtn").addEventListener("click", () => togglePanel("scenePanel"));
   $("roomSoundBtn").addEventListener("click", () => togglePanel("soundPanel"));
+  $("tabScenes").addEventListener("click", () => showPanel("scenePanel"));
+  $("tabSound").addEventListener("click", () => showPanel("soundPanel"));
+  $("drawerClose").addEventListener("click", () => { showPanel(null); $("roomPlay").focus({ preventScroll: true }); });
   $("roomMute").addEventListener("click", toggleMute);
   $("motionToggle").addEventListener("change", (e) => { save({ motion: e.target.checked }); showScene(); });
   $("soundReset").addEventListener("click", () => {
-    const p = prefs(), mixes = { ...p.mixes };
-    delete mixes[p.scene];
-    save({ mixes });
+    const p = prefs(), sounds = { ...p.sounds };
+    delete sounds[p.scene];
+    save({ sounds });
     playScene();
     paintSound();
   });
@@ -643,8 +770,8 @@
     room.classList.toggle("small", small);
     $("roomChrono").setAttribute("aria-label", small ? "Make the timer bigger" : "Make the timer smaller");
   });
-  // Tapping the scenery closes an open panel
-  room.addEventListener("click", (e) => { if (panelOpen() && !e.target.closest(".panel, .dock, .chrono, .room-top")) showPanel(null); });
+  // Tapping the scenery closes the drawer
+  room.addEventListener("click", (e) => { if (e.target.isConnected && panelOpen() && !e.target.closest(".drawer, .dock, .chrono, .room-top")) showPanel(null); }); // a button the drawer just replaced still counts as inside it
 
   document.addEventListener("keydown", (e) => {
     if (!isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -660,16 +787,17 @@
     else if (key === "f") (fullElement() ? exitFull() : enterFull());
     else if (key === "m") toggleMute();
     else if (key === "s") togglePanel("scenePanel");
+    else if (key === "a") togglePanel("soundPanel");
     else if ((key === "arrowright" || key === "arrowleft") && !e.target.closest?.("[role=slider]")) {
       e.preventDefault();
-      const at = Scenes.list.findIndex((s) => s.id === prefs().scene);
-      setScene(Scenes.list[(at + (key === "arrowright" ? 1 : Scenes.list.length - 1)) % Scenes.list.length].id);
+      const at = SCENES.findIndex((s) => s.id === prefs().scene);
+      setScene(SCENES[(at + (key === "arrowright" ? 1 : SCENES.length - 1)) % SCENES.length].id);
     }
   });
 
   App.timer.watch(paint);
   $("heroFocus").addEventListener("click", () => open({ start: true }));
   $("startBtn").addEventListener("click", () => open({ start: true }));
-  App.room = { open, close, roundDone, setScene, mixFor, prefs, sound: Sound.status, weather: Sound.weather,
-    get isOpen() { return isOpen; } };
+  App.room = { open, close, roundDone, setScene, mixFor, prefs, sound: Sound.status, strike: Sound.strike, scenes: SCENES, sounds: SOUNDS,
+    clipOf, get isOpen() { return isOpen; } };
 })();

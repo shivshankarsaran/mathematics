@@ -13,6 +13,7 @@ const SITE = {
   college: "Your College Name",
   mainFolder: "",   // optional: link of your main Drive folder
   apiKey: "",       // optional: lists files automatically (see README)
+  counter: true,    // shows "visitors so far" in the footer. false turns it off (see README)
   demo: true        // set to false after you add your own content
 };
 
@@ -140,10 +141,11 @@ const NOTICES = [
 ];
 
 /* ---------- Focus room: your own video or sound (optional) ----------
-   The six built-in scenes and sounds work without any files.
-   To use a real clip instead, put it in a folder called media and name it here.
-   Scene names: rain, fire, ocean, aurora, forest, space                     */
+   The focus room already comes with real rain, city, garden and snow videos
+   and recorded sounds. To use your own clip for a scene, put it in a folder
+   called media and name it here.
+   Scene names: tokyo, nyc, autumn, garden, winter, fire, ocean, aurora, space  */
 const FOCUS_MEDIA = {
-  // rain: { video: "media/rain.mp4", sound: "media/rain.mp3" },
+  // tokyo: { video: "media/my-rain.mp4", sound: "media/my-rain.mp3" },
   // fire: { video: "media/fire.mp4" },
 };

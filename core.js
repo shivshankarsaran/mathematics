@@ -243,6 +243,7 @@ const App = (() => {
     saved: textList,
     recent: textList,
     "focus-log": (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && Number.isFinite(d.min) && Number.isFinite(d.sessions)),
+    mytable: (v) => Array.isArray(v) && v.length <= 300 && v.every((x) => isObject(x) && isText(x.id) && isText(x.day) && isText(x.time) && isText(x.title)),
     room: (v) => isObject(v) // focus room scene and sound choices, checked again when read
   };
   const backup = () => ({ app: "msc-shelf", version: 1, savedAt: new Date().toISOString(),

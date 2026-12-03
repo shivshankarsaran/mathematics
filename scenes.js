@@ -1,6 +1,6 @@
 /* Live backgrounds for the focus room, drawn by the graphics chip.
    Each scene is a small program, so there are no video files to download
-   and the loop never repeats. */
+   and the loop never repeats. (The rain, city and snow scenes are real video clips.) */
 "use strict";
 const Scenes = (() => {
   /* ---------- Shared by every scene ---------- */
@@ -76,128 +76,6 @@ vec3 finish(vec3 c, vec2 uv) {
   c *= 1.0 - 0.5 * dot(q, q);
   float grain = fract(sin(dot(gl_FragCoord.xy + fract(u_time) * 61.0, vec2(12.9898, 78.233))) * 43758.5453);
   return c + (grain - 0.5) / 120.0;
-}
-`;
-
-  /* ---------- Rain on a window, city lights behind ---------- */
-  const RAIN = `
-vec3 city(vec2 uv, float blur) {
-  vec3 col = mix(vec3(0.12, 0.15, 0.25), vec3(0.022, 0.044, 0.1), smoothstep(-0.22, 0.45, uv.y));
-  col += vec3(0.38, 0.2, 0.15) * exp(-6.0 * abs(uv.y + 0.14));
-  for (int k = 0; k < 2; k++) {
-    float fk = float(k);
-    float x = uv.x * (6.0 + fk * 5.0) + fk * 7.3;
-    vec4 r = rnd(vec2(floor(x), 40.0 + fk));
-    float top = -0.17 + 0.36 * r.x * (1.0 - 0.4 * fk) - 0.1 * fk;
-    float edge = 0.004 + blur * 0.03;
-    float gap = smoothstep(0.0, 0.05 + blur * 0.2, min(fract(x), 1.0 - fract(x)));
-    float inside = smoothstep(edge, -edge, uv.y - top) * gap;
-    col = mix(col, vec3(0.024, 0.032, 0.062) + 0.018 * fk, inside * (0.7 + 0.25 * fk));
-    vec2 w = vec2(uv.x * (52.0 + fk * 20.0), uv.y * (44.0 + fk * 18.0));
-    float lit = step(0.8, rnd(floor(w) + 77.0 * fk).g) * smoothstep(0.5, 0.12 - blur * 0.1, length(fract(w) - 0.5));
-    col += vec3(1.0, 0.74, 0.42) * lit * inside * (0.34 - 0.24 * blur);
-  }
-  for (int layer = 0; layer < 3; layer++) {
-    float fl = float(layer);
-    float scale = 5.0 + fl * 3.4;
-    vec2 g = uv * scale + vec2(13.7, 5.3) * fl;
-    vec2 id = floor(g), f = fract(g) - 0.5;
-    vec2 side = vec2(f.x < 0.0 ? -1.0 : 1.0, f.y < 0.0 ? -1.0 : 1.0);
-    for (int n = 0; n < 4; n++) {
-      vec2 o = vec2(mod(float(n), 2.0), floor(float(n) / 2.0)) * side;
-      vec2 cid = id + o;
-      vec4 r = rnd(cid + vec2(31.0, 17.0) * fl);
-      float cy = (cid.y + 0.5 - 5.3 * fl) / scale;
-      if (r.x > 0.8 * smoothstep(0.34, -0.2, cy) + 0.06) continue;
-      vec4 s = rnd(cid * 3.0 + 11.0 + fl);
-      vec2 c = o + (r.yz - 0.5) * 0.8;
-      float radius = (0.09 + 0.22 * r.w) * (0.42 + 0.58 * blur);
-      float soft = 0.025 + 0.12 * blur;
-      float d = length(f - c);
-      float disk = smoothstep(radius, radius - soft, d);
-      disk *= 0.7 + 0.3 * smoothstep(radius * 0.4, radius * 0.95, d);
-      vec3 tint = s.x < 0.42 ? vec3(1.0, 0.63, 0.28) : s.x < 0.58 ? vec3(1.0, 0.28, 0.24)
-                : s.x < 0.78 ? vec3(0.34, 0.74, 1.0) : s.x < 0.88 ? vec3(0.42, 1.0, 0.74) : vec3(1.0, 0.93, 0.82);
-      float pulse = 0.86 + 0.14 * sin(u_time * (0.25 + s.y) + s.z * 6.283);
-      col += tint * disk * pulse * (0.3 + 0.7 * s.w * s.w) * (1.0 - 0.2 * fl);
-    }
-  }
-  return col;
-}
-
-/* Small drops resting on the glass: xy = shape, z = coverage */
-vec3 beads(vec2 uv, float scale, float seed, float t) {
-  vec2 g = uv * scale + seed;
-  vec2 id = floor(g), f = fract(g) - 0.5;
-  vec4 r = rnd(id + seed * 7.0);
-  if (r.x < 0.45) return vec3(0.0);
-  float life = fract(t * (0.02 + 0.045 * r.y) + r.z);
-  float grow = smoothstep(0.0, 0.035, life) * smoothstep(1.0, 0.72, life);
-  float radius = (0.09 + 0.25 * r.w * r.w) * grow;
-  if (radius < 0.02) return vec3(0.0);
-  vec2 p = f - (r.yz - 0.5) * 0.42;
-  p.x *= 1.07;
-  p += (vec2(noise(g * 2.3), noise(g * 2.3 + 19.0)) - 0.5) * 0.11;
-  float m = smoothstep(radius, radius * 0.76, length(p));
-  return vec3(p / radius, m);
-}
-
-/* One drop sliding down each column, wiping the mist as it goes */
-vec3 runner(vec2 uv, float cols, float seed, float t, out float trail) {
-  float gx = uv.x * cols + seed;
-  float id = floor(gx);
-  vec4 r = rnd(vec2(id, 90.0 + seed));
-  float phase = t * (0.05 + 0.1 * r.x) + r.y;
-  float k = floor(phase), c = fract(phase);
-  vec4 q = rnd(vec2(id + k * 17.0, 91.0 + seed));
-  float y = 0.72 - 1.5 * (c + 0.019 * sin(c * 46.0 + q.x * 6.0));
-  float path = (q.y - 0.5) * 0.44 + 0.085 * sin(uv.y * 17.0 + q.z * 6.0) + 0.045 * sin(uv.y * 41.0 + q.w * 6.0);
-  vec2 p = vec2((fract(gx) - 0.5 - path) / cols, uv.y - y);
-  float radius = 0.024 + 0.018 * q.w;
-  vec2 s = vec2(p.x, p.y * (p.y > 0.0 ? 0.6 : 0.95));
-  float m = smoothstep(radius, radius * 0.74, length(s));
-  float above = smoothstep(0.0, 0.025, p.y) * smoothstep(0.46, 0.03, p.y);
-  trail = above * smoothstep(radius * 0.85, radius * 0.25, abs(p.x));
-  float by = fract(uv.y * 31.0 + q.x) - 0.5;
-  vec2 bp = vec2(p.x, by / 31.0);
-  float br = radius * 0.36 * above;
-  float bm = br > 0.002 ? smoothstep(br, br * 0.6, length(bp)) : 0.0;
-  if (bm > m) return vec3(bp / br, bm);
-  return vec3(s / radius, m);
-}
-
-void main() {
-  vec2 uv = screen();
-  float t = u_time;
-  float tr1, tr2;
-  vec3 s1 = runner(uv, 6.5, 0.0, t, tr1);
-  vec3 s2 = runner(uv * 1.4 + vec2(0.31, 0.02), 7.5, 5.0, t * 0.9, tr2);
-  float wiped = clamp(tr1 + tr2, 0.0, 1.0);
-  vec3 drop = beads(uv, 52.0, 11.0, t * 1.3);
-  vec3 big = beads(uv, 23.0, 3.0, t);
-  drop.z *= 1.0 - wiped;
-  big.z *= 1.0 - wiped;
-  if (big.z > drop.z) drop = big;
-  if (s2.z > drop.z) drop = s2;
-  if (s1.z > drop.z) drop = s1;
-
-  vec3 col = mix(city(uv, 1.0 - 0.55 * wiped), vec3(0.14, 0.18, 0.27), 0.17 * (1.0 - wiped));
-  float streak = noise(vec2(uv.x * 90.0 + uv.y * 9.0, uv.y * 4.0 + t * 14.0));
-  col += vec3(0.5, 0.62, 0.85) * smoothstep(0.76, 1.0, streak) * 0.075;
-
-  if (drop.z > 0.001) {
-    vec2 n = drop.xy;
-    float len = clamp(length(n), 0.0, 1.0);
-    vec3 through = city(uv - n * 0.1, 0.12) * 1.45 + 0.025;
-    through *= 1.0 - 0.7 * smoothstep(0.5, 1.0, len) * (0.62 + 0.38 * n.y);
-    vec3 normal = normalize(vec3(n, sqrt(max(0.06, 1.0 - len * len))));
-    float glint = pow(max(dot(normal, normalize(vec3(-0.5, 0.66, 0.55))), 0.0), 36.0);
-    through += vec3(0.78, 0.88, 1.0) * glint * 0.95;
-    through += vec3(0.55, 0.66, 0.9) * smoothstep(0.45, 0.92, len) * max(-n.y, 0.0) * 0.36;
-    col = mix(col, through, drop.z);
-  }
-  col += vec3(0.36, 0.46, 0.74) * u_flash * (0.22 + 0.78 * smoothstep(-0.18, 0.45, uv.y)) * (1.0 - 0.45 * drop.z);
-  gl_FragColor = vec4(finish(col, uv), 1.0);
 }
 `;
 
@@ -511,99 +389,6 @@ void main() {
 }
 `;
 
-  /* ---------- Fireflies in a moonlit forest ---------- */
-  const FOREST = `
-float trunks(vec2 uv, float scale, float seed, float thick, float ground, float clearing) {
-  float x = uv.x * scale + seed;
-  float cover = 0.0;
-  for (int i = -1; i <= 1; i++) {
-    float id = floor(x) + float(i);
-    vec4 r = rnd(vec2(id, seed + 60.0));
-    if (r.x < 0.22) continue;
-    /* no near trunk grows in front of the moon */
-    if (abs(id + 0.5 + (r.y - 0.5) * 0.66 - clearing) < 0.13 * scale) continue;
-    float up = uv.y - ground;
-    float cx = id + 0.5 + (r.y - 0.5) * 0.66 + (r.w - 0.5) * 0.55 * up * scale * 0.3
-             + 0.09 * (noise(vec2(uv.y * 3.5, id + seed)) - 0.5);
-    float w = (0.04 + 0.12 * r.z) * thick;
-    w *= 1.0 + 1.5 * exp(-max(up, 0.0) * 22.0);
-    w *= 1.0 - 0.28 * smoothstep(0.0, 0.8, up);
-    float bark = (noise(vec2(uv.y * 60.0, x * 14.0)) - 0.5) * 0.028;
-    float d = abs(x - cx) - w - bark;
-    float soft = 1.5 * scale / u_res.y;
-    cover = max(cover, smoothstep(soft, -soft, d));
-    /* a couple of branches */
-    float by = uv.y - (-0.02 + 0.3 * r.z);
-    float bx = (x - cx) * (r.y > 0.5 ? 1.0 : -1.0);
-    if (bx > 0.0 && bx < 0.55) {
-      float line = abs(by - bx * (0.1 + 0.12 * r.w) / scale * 3.0 - 0.012 * sin(bx * 14.0 + id));
-      cover = max(cover, smoothstep(0.0045 * thick, 0.0015 * thick, line - 0.0016 * (0.55 - bx)) * smoothstep(0.55, 0.3, bx));
-    }
-  }
-  return cover;
-}
-void main() {
-  vec2 uv = screen();
-  float t = u_time;
-  vec2 moon = vec2(focusX() + 0.06, 0.27);
-  float d = length(uv - moon);
-  vec3 col = mix(vec3(0.105, 0.255, 0.28), vec3(0.018, 0.055, 0.1), smoothstep(0.0, 0.85, d));
-  col += vec3(0.42, 0.68, 0.66) * exp(-d * 4.5) * 0.7;
-  col = mix(col, vec3(0.86, 0.95, 0.9), smoothstep(0.052, 0.047, d));
-  col -= vec3(0.09, 0.07, 0.05) * smoothstep(0.052, 0.04, d) * smoothstep(0.45, 0.75, fbm(uv * 42.0));
-
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i);
-    float depth = fi / 3.0;
-    float ground = -0.2 - 0.075 * fi + 0.05 * (fbm3(vec2(uv.x * 2.6 + fi * 5.0, fi)) - 0.5);
-    float tuft = (noise(vec2(uv.x * (120.0 - fi * 18.0), fi * 3.0)) * noise(vec2(uv.x * 23.0, fi * 7.0 + 1.0))) * (0.02 + 0.026 * depth);
-    float breeze = 0.0025 * sin(t * 1.4 + uv.x * 30.0 + fi) * (0.4 + u_gust);
-    float scale = 8.5 - fi * 1.9;
-    float seed = fi * 13.0 + 2.0;
-    float clearing = i == 0 ? -999.0 : moon.x * scale + seed;
-    float cover = trunks(uv + vec2(breeze * smoothstep(0.0, 0.5, uv.y), 0.0), scale, seed, 0.62 + 0.3 * fi, ground, clearing);
-    cover = max(cover, smoothstep(0.003, -0.003, uv.y - ground - tuft));
-    vec3 tone = mix(vec3(0.075, 0.19, 0.21), vec3(0.004, 0.017, 0.02), pow(depth, 0.6));
-    col = mix(col, tone, cover);
-    float mist = fbm(vec2(uv.x * 2.2 + t * (0.014 + 0.006 * fi) + fi * 4.0, uv.y * 7.0 - fi));
-    float low = smoothstep(0.2, -0.02, uv.y - ground);
-    col = mix(col, vec3(0.14, 0.33, 0.33), mist * low * (0.66 - 0.17 * fi));
-    if (i == 1) {
-      float slant = (uv.x - moon.x) - (uv.y - moon.y) * -0.42;
-      float beam = fbm3(vec2(slant * 11.0 / (1.25 - uv.y), t * 0.035));
-      float fade = smoothstep(1.0, 0.1, d) * smoothstep(moon.y, moon.y - 0.2, uv.y);
-      col += vec3(0.3, 0.56, 0.52) * pow2(smoothstep(0.4, 0.82, beam)) * fade * 0.75;
-    }
-  }
-  /* leaves overhead */
-  float sway = 0.012 * sin(t * 0.8 + uv.x * 3.0) * (0.5 + u_gust);
-  float leaves = fbm(vec2((uv.x + sway) * 9.0, uv.y * 12.0)) * 0.75 + 0.35 * noise(vec2((uv.x + sway) * 48.0, uv.y * 52.0));
-  float roof = smoothstep(0.16, 0.52, uv.y + 0.2 * smoothstep(0.2, 0.9, abs(uv.x - moon.x)));
-  float clearMoon = smoothstep(0.1, 0.24, d);
-  col = mix(col, vec3(0.003, 0.012, 0.012), smoothstep(0.86, 0.94, leaves + roof * 0.52) * roof * clearMoon);
-
-  for (int i = 0; i < 3; i++) {
-    float fi = float(i);
-    float scale = 4.0 + fi * 3.0;
-    vec2 g = uv * scale + vec2(fi * 7.7, fi * 2.3);
-    vec2 id = floor(g), f = fract(g) - 0.5;
-    vec4 r = rnd(id + 70.0 * fi + 5.0);
-    if (r.x < 0.55) continue;
-    float low = smoothstep(0.24, 0.04, (id.y + 0.5 - fi * 2.3) / scale);
-    if (low <= 0.0) continue;
-    vec2 c = vec2(sin(t * (0.22 + 0.3 * r.y) + r.z * 6.28), cos(t * (0.18 + 0.3 * r.w) + r.y * 6.28)) * 0.22;
-    float dd = length(f - c) / scale;
-    float blink = pow2(max(0.0, sin(t * (0.7 + 1.3 * r.z) + r.w * 30.0)));
-    float size = 0.0062 - 0.0013 * fi;
-    float core = smoothstep(size, size * 0.3, dd);
-    float halo = size * size / (dd * dd + size * size * 2.0) * smoothstep(0.27, 0.08, length(f - c));
-    col += vec3(0.86, 1.0, 0.4) * blink * low * (core * 1.1 + halo * 1.15) * (1.0 - 0.16 * fi);
-    col += vec3(0.1, 0.14, 0.025) * blink * low * smoothstep(0.27, 0.0, length(f - c)) * (1.0 - 0.22 * fi);
-  }
-  gl_FragColor = vec4(finish(col, uv), 1.0);
-}
-`;
-
   /* ---------- Drifting past a ringed planet ---------- */
   const SPACE = `
 void main() {
@@ -690,12 +475,10 @@ void main() {
 `;
 
   const list = [
-    { id: "rain", name: "Rainy night", accent: "#8fd0ff", mix: { rain: .75, thunder: .6 }, code: RAIN },
-    { id: "fire", name: "Campfire", accent: "#ffb866", mix: { fire: .85, crickets: .2 }, code: FIRE },
-    { id: "ocean", name: "Sunset sea", accent: "#ffb09a", mix: { waves: .85, wind: .14 }, code: OCEAN },
-    { id: "aurora", name: "Northern lights", accent: "#8ff0c8", mix: { wind: .75, hum: .16 }, code: AURORA },
-    { id: "forest", name: "Firefly forest", accent: "#d9f27e", mix: { crickets: .75, wind: .22 }, code: FOREST },
-    { id: "space", name: "Deep space", accent: "#c4b3ff", mix: { hum: .75, brown: .22 }, code: SPACE }
+    { id: "fire", name: "Campfire", accent: "#ffb866", code: FIRE },
+    { id: "ocean", name: "Sunset sea", accent: "#ffb09a", code: OCEAN },
+    { id: "aurora", name: "Northern lights", accent: "#8ff0c8", code: AURORA },
+    { id: "space", name: "Deep space", accent: "#c4b3ff", code: SPACE }
   ];
 
   /* ---------- Drawing ---------- */

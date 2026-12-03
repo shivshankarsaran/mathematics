@@ -130,12 +130,15 @@ input:focus, select:focus { border-color: var(--accent); outline: none; box-shad
 .timeline, .day ol { display: grid; gap: 10px; }
 .slot { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .slot time { font-weight: 600; font-size: .88rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.slot a { display: grid; padding: 12px 16px; border-radius: 6px 18px 18px 6px; background: var(--surface); border-left: 6px solid var(--c); text-decoration: none; box-shadow: var(--shadow); transition: transform .15s; }
+.slot a, .slot .slot-card { display: grid; padding: 12px 16px; border-radius: 6px 18px 18px 6px; background: var(--surface); border-left: 6px solid var(--c); text-decoration: none; box-shadow: var(--shadow); transition: transform .15s; }
 .slot a:hover { transform: translateX(4px); }
-.slot a b { line-height: 1.3; }
-.slot a span { font-size: .86rem; color: var(--muted); }
+.slot a b, .slot .slot-card b { line-height: 1.3; }
+.slot a span, .slot .slot-card > span { font-size: .86rem; color: var(--muted); }
+.slot .slot-card.mine { border-left-style: dashed; }
+.slot-actions { display: flex; gap: 16px; margin-top: 4px; }
+.slot-actions .link-btn { min-height: 32px; font-size: .84rem; }
 .slot em { font-style: normal; font-weight: 700; font-size: .8rem; padding: 3px 12px; border-radius: 99px; border: 1.5px solid var(--line); }
-.slot.now a { background: var(--c); color: var(--on); } .slot.now a span { color: inherit; opacity: .9; }
+.slot.now a, .slot.now .slot-card { background: var(--c); color: var(--on); } .slot.now a span, .slot.now .slot-card > span { color: inherit; opacity: .9; }
 .slot.now em { background: var(--gold); border-color: var(--gold); color: #261b00; }
 .slot.past { opacity: .5; }
 
@@ -280,8 +283,8 @@ kbd { font: 600 .8rem var(--body); padding: 1px 8px; border: 1px solid var(--lin
 .day.is-today { outline: 2.5px solid var(--accent); }
 .day h3 { margin-bottom: 12px; font-size: 1.05rem; }
 .day .slot { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.day .slot a { background: var(--surface-2); box-shadow: none; padding: 8px 12px; }
-.day .slot a b { font-size: .92rem; }
+.day .slot a, .day .slot .slot-card { background: var(--surface-2); box-shadow: none; padding: 8px 12px; }
+.day .slot a b, .day .slot .slot-card b { font-size: .92rem; }
 .free { color: var(--muted); font-size: .9rem; }
 
 /* ---------- Focus ---------- */
@@ -518,3 +521,24 @@ label.btn { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+
+/* ---------- My timetable form ---------- */
+#slotForm { margin-bottom: 20px; }
+#slotForm h3 { font-size: 1.05rem; }
+.days-pick { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.days-pick legend { width: 100%; margin-bottom: 8px; padding: 0; font-weight: 600; font-size: .9rem; }
+.days-pick label { position: relative; }
+.days-pick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.days-pick span { display: grid; place-items: center; min-width: 52px; min-height: 42px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 999px; font-weight: 600; font-size: .9rem; transition: background-color .15s, border-color .15s; }
+.days-pick input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.days-pick input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: 2px; }
+.time-row label { display: grid; flex: 1 1 140px; gap: 6px; font-weight: 600; font-size: .9rem; }
+.time-row input { width: 100%; }
+
+/* ---------- Visitor counter ---------- */
+.visits { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 34px; padding: 4px 14px; border: 1.5px solid var(--line); border-radius: 999px; color: var(--ink); font-size: .9rem; }
+.visits b { font: 700 1rem var(--display); font-variant-numeric: tabular-nums; }
+.visits-dot { width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; box-shadow: 0 0 0 0 rgb(47 191 113 / .5); animation: ping 2.4s ease-out infinite; }
+@keyframes ping { 70%, 100% { box-shadow: 0 0 0 8px rgb(47 191 113 / 0); } }
+@media (prefers-reduced-motion: reduce) { .visits-dot { animation: none; } }

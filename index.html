@@ -73,7 +73,7 @@
 
           <div class="board">
             <section class="block area-today" aria-labelledby="hToday">
-              <div class="block-head"><h2 id="hToday">Today's classes</h2><a href="#planner">Full week</a></div>
+              <div class="block-head"><h2 id="hToday">Today</h2><a href="#planner">Full week</a></div>
               <div id="today"></div>
             </section>
             <section class="block area-exams" aria-labelledby="hExams">
@@ -151,7 +151,34 @@
             </section>
           </div>
           <section class="block" aria-labelledby="hWeek">
-            <div class="block-head"><h2 id="hWeek">Weekly timetable</h2></div>
+            <div class="block-head"><h2 id="hWeek">Weekly timetable</h2><button type="button" class="btn btn-quiet" id="addSlotBtn" aria-expanded="false" aria-controls="slotForm"><span data-icon="plus"></span>Add my own</button></div>
+            <form class="form" id="slotForm" hidden>
+              <h3 id="slotHeading">Add to my timetable</h3>
+              <input type="hidden" name="id">
+              <input name="title" maxlength="60" placeholder="e.g. Revise Algebra, Library, Gym" aria-label="Name of the entry" autocomplete="off">
+              <div class="form-row">
+                <select name="subject" aria-label="Subject (optional)" data-subjects data-none="No subject"></select>
+                <input name="room" maxlength="40" placeholder="Place (optional)" aria-label="Place (optional)" autocomplete="off">
+              </div>
+              <fieldset class="days-pick">
+                <legend>Repeat every</legend>
+                <label><input type="checkbox" name="days" value="Mon"><span>Mon</span></label>
+                <label><input type="checkbox" name="days" value="Tue"><span>Tue</span></label>
+                <label><input type="checkbox" name="days" value="Wed"><span>Wed</span></label>
+                <label><input type="checkbox" name="days" value="Thu"><span>Thu</span></label>
+                <label><input type="checkbox" name="days" value="Fri"><span>Fri</span></label>
+                <label><input type="checkbox" name="days" value="Sat"><span>Sat</span></label>
+                <label><input type="checkbox" name="days" value="Sun"><span>Sun</span></label>
+              </fieldset>
+              <div class="form-row time-row">
+                <label>From <input type="time" name="time" required></label>
+                <label>To (optional) <input type="time" name="end"></label>
+              </div>
+              <div class="form-row">
+                <button class="btn btn-solid" id="slotSave"><span data-icon="check"></span>Save</button>
+                <button type="button" class="btn btn-quiet" id="slotCancel">Cancel</button>
+              </div>
+            </form>
             <div class="day-tabs scroller" id="dayTabs" role="group" aria-label="Day"></div>
             <div class="week" id="week"></div>
             <p class="note" id="weekNote"></p>
@@ -163,6 +190,7 @@
           <header class="view-head"><h1 id="hFocus">Focus</h1><p>Pick a place, set your round and step inside.</p></header>
           <div class="lobby">
             <img class="lobby-art" id="lobbyArt" alt="" width="960" height="540">
+            <video class="lobby-art" id="lobbyVideo" muted loop playsinline preload="metadata" disablepictureinpicture hidden></video>
             <div class="lobby-body">
               <p class="lobby-scene" id="lobbyScene"></p>
               <p class="lobby-time" id="lobbyTime" role="timer">25:00</p>
@@ -228,6 +256,7 @@
       <footer class="footer">
         <p id="footerBy"></p>
         <p>Files open from Google Drive. If one asks you to request access, tell the person who shared this app.</p>
+        <p class="visits" id="visits" hidden><span class="visits-dot" aria-hidden="true"></span><b id="visitCount">0</b><span id="visitLabel">visitors so far</span></p>
       </footer>
     </div>
   </div>
@@ -305,35 +334,39 @@
   <div class="room" id="room" role="dialog" aria-modal="true" aria-label="Focus room" hidden>
     <div class="room-world" aria-hidden="true">
       <img id="roomPoster" alt="">
+      <video id="roomVideo" muted loop playsinline preload="auto" disablepictureinpicture hidden></video>
       <canvas id="roomCanvas" hidden></canvas>
-      <video id="roomVideo" muted loop playsinline hidden></video>
+      <i class="room-dim" id="roomDim"></i>
+      <i class="room-bolt" id="roomBolt"></i>
     </div>
     <div class="room-hud">
       <header class="room-top chrome">
-        <div>
+        <button type="button" class="pill-btn" id="roomExit"><span data-icon="close"></span>Leave</button>
+        <div class="room-time">
           <p class="room-clock" id="roomClock"></p>
           <p class="room-today" id="roomToday"></p>
-          <div class="room-dots" id="roomDots" aria-hidden="true"></div>
         </div>
         <div class="room-tools">
+          <p class="room-caption" id="roomCaption"></p>
           <button type="button" class="orb-btn" id="roomFlip" aria-label="Flip the screen" hidden><span data-icon="flip"></span></button>
           <button type="button" class="orb-btn" id="roomFull" aria-label="Full screen"><span data-icon="expand"></span></button>
-          <button type="button" class="pill-btn" id="roomExit"><span data-icon="close"></span>Leave</button>
         </div>
       </header>
       <div class="room-core">
         <button type="button" class="chrono" id="roomChrono" aria-label="Make the timer smaller">
           <svg class="chrono-ring" viewBox="0 0 400 400" aria-hidden="true">
-            <circle class="chrono-rim" cx="200" cy="200" r="150"/>
-            <g id="roomTicks"></g>
-            <g id="roomHead"><circle cx="200" cy="12" r="6.5"/></g>
+            <circle class="chrono-disc" cx="200" cy="200" r="176"/>
+            <circle class="chrono-track" cx="200" cy="200" r="176"/>
+            <circle class="chrono-arc" id="roomArc" cx="200" cy="200" r="176" pathLength="100" transform="rotate(-90 200 200)"/>
+            <g id="roomHead"><circle cx="200" cy="24" r="7"/></g>
           </svg>
           <span class="chrono-face">
-            <span class="digits" id="roomDigits" role="timer"></span>
             <span class="chrono-mode" id="roomMode"></span>
+            <span class="digits" id="roomDigits" role="timer"></span>
           </span>
         </button>
         <div class="room-intent"><p id="roomSubject"></p><p id="roomGoal"></p></div>
+        <div class="room-dots" id="roomDots" aria-hidden="true"></div>
       </div>
       <div class="room-bottom chrome">
         <div class="dock" role="group" aria-label="Focus controls">
@@ -341,22 +374,34 @@
           <button type="button" class="dock-main" id="roomPlay"></button>
           <button type="button" id="roomSkip" aria-label="Skip to the next round"><span data-icon="skip"></span><span>Skip</span></button>
           <i aria-hidden="true"></i>
-          <button type="button" id="roomScenesBtn" aria-expanded="false" aria-controls="scenePanel" aria-label="Scene"><span data-icon="image"></span><span>Scene</span></button>
-          <button type="button" id="roomSoundBtn" aria-expanded="false" aria-controls="soundPanel" aria-label="Sound mixer"><span data-icon="sliders"></span><span>Mixer</span></button>
+          <button type="button" id="roomScenesBtn" aria-expanded="false" aria-controls="roomDrawer" aria-label="Scenes"><span data-icon="image"></span><span>Scenes</span></button>
+          <button type="button" id="roomSoundBtn" aria-expanded="false" aria-controls="roomDrawer" aria-label="Sound mixer"><span data-icon="sliders"></span><span>Sound</span></button>
           <button type="button" id="roomMute" aria-pressed="false"></button>
         </div>
       </div>
-      <section class="panel" id="scenePanel" aria-label="Choose a scene" hidden>
-        <div class="tiles" id="sceneTiles"></div>
-        <label class="switch"><input type="checkbox" id="motionToggle"> Moving background</label>
-      </section>
-      <section class="panel" id="soundPanel" aria-label="Sound mixer" hidden>
-        <div class="faders" id="faders"></div>
-        <div class="panel-foot">
-          <button type="button" class="pill-btn" id="soundReset">Reset this scene's sound</button>
-          <p class="keys">Space: start or pause. M: mute. F: full screen. Arrows: change scene.</p>
+      <aside class="drawer" id="roomDrawer" aria-label="Scenes and sound" hidden>
+        <div class="drawer-head">
+          <div class="drawer-tabs" role="group" aria-label="Show">
+            <button type="button" id="tabScenes" aria-pressed="false">Scenes</button>
+            <button type="button" id="tabSound" aria-pressed="false">Sound</button>
+          </div>
+          <button type="button" class="orb-btn" id="drawerClose" aria-label="Close"><span data-icon="close"></span></button>
         </div>
-      </section>
+        <section class="drawer-body" id="scenePanel" aria-label="Choose a scene" hidden>
+          <div class="tiles" id="sceneTiles"></div>
+          <label class="switch"><input type="checkbox" id="motionToggle"> Moving background</label>
+          <div id="dimBox" class="faders"></div>
+        </section>
+        <section class="drawer-body" id="soundPanel" aria-label="Sound mixer" hidden>
+          <div class="faders" id="faders"></div>
+          <h3 id="soundAddHead">Add a sound</h3>
+          <div class="chips-row" id="soundAdd"></div>
+          <div class="panel-foot">
+            <button type="button" class="pill-btn" id="soundReset">Reset this scene's sound</button>
+            <p class="keys">Space: start or pause. M: mute. F: full screen. S: scenes. A: sound. Arrows: change scene.</p>
+          </div>
+        </section>
+      </aside>
       <section class="done" id="roomDone" role="alertdialog" aria-labelledby="doneTitle" aria-describedby="doneText" hidden>
         <h2 id="doneTitle"></h2>
         <p id="doneText"></p>
@@ -375,6 +420,7 @@
   <script src="soundlab.js"></script>
   <script src="room.js"></script>
   <script src="app.js"></script>
+  <script src="counter.js"></script>
   <script src="pwa.js"></script>
 </body>
 </html>

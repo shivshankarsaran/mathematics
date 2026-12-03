@@ -7,8 +7,9 @@ sets up their own profile that stays on their own phone or computer.
 - **First visit:** a short setup for name, current semester and electives
 - **Home:** greeting, today's classes, exam countdown, a bookshelf of their papers, recent files, progress, notices
 - **Library:** their papers only, with search, filters, saved files, preview, download, share and a syllabus checklist
-- **Planner:** to-do list, own exam dates, weekly timetable
-- **Focus room:** full-screen study timer with six moving scenes, background sounds you can mix, plus daily minutes, streak and a 7 day chart
+- **Planner:** to-do list, own exam dates, and a weekly timetable. Students can **add their own entries** (study hours, tuition, gym) beside the class timetable, repeat them on several days, edit and remove them
+- **Focus room:** full-screen study timer with nine scenes (five real rain, city and snow videos), real recorded sounds you can mix, thunder with lightning, plus daily minutes, streak and a 7 day chart
+- **Footer:** a total visitors counter
 - **Profile:** change name, semester or electives; save and restore a backup
 - **App features:** install to home screen, offline opening, dark mode
 
@@ -20,14 +21,16 @@ The subjects, files, classes and dates that come with it are **samples**. Replac
 
 Press **Start focusing** on the home page, or **Enter focus room** on the Focus page.
 
-- **Computer:** opens full screen. Keys: Space (start or pause), M (mute), F (full screen), S (scenes), left and right arrows (change scene), Esc (close).
+- **Computer:** opens full screen. Keys: Space (start or pause), M (mute), F (full screen), S (scenes), A (sound), left and right arrows (change scene), Esc (close).
 - **Android phone:** opens full screen in landscape.
 - **iPhone:** Safari does not let a website go full screen or lock rotation, so the room turns itself sideways. Added to the Home Screen, it has no browser bars. The flip button turns it the other way.
-- **Scenes:** Rainy night, Campfire, Sunset sea, Northern lights, Firefly forest, Deep space. They are drawn live by code (`scenes.js`), so there are no large video files and they work offline.
-- **Sounds:** rain, thunder, fire, sea waves, wind, night forest, deep hum and brown noise. They are generated on the device (`soundlab.js`) and can be mixed per scene.
+- **Scenes** (open the drawer with **Scenes**): Neon rain, Skyline rain, Autumn porch, Zen garden and Snowy cabin are real video loops. Campfire, Sunset sea, Northern lights and Deep space are drawn live by code (`scenes.js`). You can also **dim** any scene.
+- **Sounds** (**Sound** in the drawer): rain on glass, roof and leaves, thunder, campfire, fireplace, ocean, wind, crickets, birds, stream, café murmur, deep hum and brown noise. Each scene starts with a good mix; add or remove sounds and change levels. The mix is remembered per scene. In the rain scenes, thunder rolls in now and then, a moment after a lightning flash (switched off for people who ask their device for reduced motion).
 - **Rounds:** 15, 25, 50 or 90 minutes, with a break after each and a breathing guide during the break.
 
-The timer keeps counting if you leave the room. Moving scenes use more battery; switch **Moving background** off in the Scene menu if needed.
+The timer keeps counting if you leave the room. Videos use more battery and data than the drawn scenes; switch **Moving background** off in the drawer if needed. The sounds and videos load when first used, so the first time in each scene needs internet. Sounds you have already played work offline afterwards; videos always need internet.
+
+Video and sound credits are in `CREDITS.md`. Keep that file in the repository.
 
 ### Using your own video or sound (optional)
 
@@ -35,7 +38,7 @@ Make a folder called `media`, upload your clips there, and name them in `FOCUS_M
 
 ```js
 const FOCUS_MEDIA = {
-  rain: { video: "media/rain.mp4", sound: "media/rain.mp3" },
+  tokyo: { video: "media/my-rain.mp4", sound: "media/my-rain.mp3" },
 };
 ```
 
@@ -105,9 +108,9 @@ const SUBJECTS = [
 
 | List | What to put in it |
 |---|---|
-| `SITE` | App name, your name, college. Set `demo: false` when your content is in |
+| `SITE` | App name, your name, college. Set `demo: false` when your content is in. `counter: false` hides the visitor counter |
 | `FILES` | Single files you want searchable. `subject` is the paper's `id` |
-| `TIMETABLE` | Weekly classes. Students see only their own papers |
+| `TIMETABLE` | Weekly classes. Students see only their own papers, plus anything they add themselves |
 | `EXAMS` | Exam dates. Leave out `subject` for a date everyone should see |
 | `NOTICES` | Short messages |
 
@@ -133,7 +136,7 @@ Without a key, a paper with only a folder link shows that folder, but search can
 
 ## 3. Where students' data is kept
 
-The profile, electives, syllabus ticks, tasks, exam dates, saved and recent files, study
+The profile, electives, syllabus ticks, tasks, exam dates, their own timetable entries, saved and recent files, study
 time and theme are saved **in the browser on that device**. There is no account or
 database, and you cannot see any of it.
 
@@ -179,14 +182,31 @@ would share the same saved data. Separate them in `core.js` before doing that.
 | index.html, style.css | Pages and design |
 | data.js | **Your content** |
 | room.js, room.css | The focus room |
-| scenes.js, scenes/ | Moving scenes and their preview pictures |
-| soundlab.js | Background sounds |
+| scenes.js, scenes/ | Drawn scenes, video loops (`.mp4`) and preview pictures (`.jpg`) |
+| sounds/ | Recorded background sounds (`.m4a`) |
+| soundlab.js | Made-by-code sounds: deep hum, brown noise, and a backup if a recording can't load |
+| counter.js | Total visitors counter |
+| CREDITS.md | Who made the videos and sounds |
 | core.js, library.js, companion.js, profile.js, app.js | How the app works |
 | pwa.js, sw.js, manifest.webmanifest, icons/ | Install and offline support |
 
 If you add a new file to the project, add its name to the `CORE` list in `sw.js`.
 
+## Total visitors counter
+
+The footer shows "visitors so far". Each phone or computer is counted once, by a free public counter
+(abacus.jasoncameron.dev). It needs no account and stores no names. Things to know:
+
+- It starts counting only on the real `https://` address, not when you open `index.html` from your computer.
+- The counter's name comes from the site address, so a second copy of the app gets its own number.
+  To pick your own name, set `counter: { namespace: "my-msc-shelf", key: "visitors" }` in `data.js`
+  (3 to 64 letters, numbers, dots, dashes).
+- Anyone who knows the name could add to it. Treat the number as friendly, not as exact analytics.
+- If the service is down or blocked, the number is simply hidden. `counter: false` turns it off.
+
 ## Sharing responsibly
 A public repository and website mean anyone can read `data.js`, including your Drive links.
 Anyone who has a link can open that file. Share only material you are allowed to share,
 and keep personal documents out of those folders.
+
+The repository is about 17 MB because of the focus room videos and sounds. GitHub allows this easily, but uploads in the browser can take a minute.
