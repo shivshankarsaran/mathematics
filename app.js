@@ -10,6 +10,12 @@
     if (hash === "main") return view || "home"; // "skip to content" link
     if (hash.startsWith("subject=")) {
       const id = hash.slice(8);
+      const wanted = byId.get(id);
+      // A link to a paper of another exam opens that exam first
+      if (wanted && wanted.course !== App.courseId && App.profile() && App.setCourse(wanted.course)) {
+        App.library.reset();
+        App.toast(`Switched to ${App.course.name}`);
+      }
       App.library.setSubject(byId.has(id) ? id : null);
       return "library";
     }
@@ -113,6 +119,7 @@
   setInterval(tick, 5000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) App.render(); });
   window.addEventListener("storage", () => { // changes made in another tab
+    App.sync();
     if (!App.profile()) return App.openSetup();
     if ($("setup").open) $("setup").close();
     App.render();

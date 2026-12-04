@@ -1,7 +1,7 @@
 {
   "name": "MSc Shelf",
   "short_name": "MSc Shelf",
-  "description": "Notes, question papers, electives, timetable, planner and focus timer for MSc first year.",
+  "description": "Choose your exam and papers, add your own notes and links, plan your week and focus.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

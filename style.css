@@ -542,3 +542,86 @@ label.btn { cursor: pointer; }
 .visits-dot { width: 8px; height: 8px; border-radius: 50%; background: #2fbf71; box-shadow: 0 0 0 0 rgb(47 191 113 / .5); animation: ping 2.4s ease-out infinite; }
 @keyframes ping { 70%, 100% { box-shadow: 0 0 0 8px rgb(47 191 113 / 0); } }
 @media (prefers-reduced-motion: reduce) { .visits-dot { animation: none; } }
+
+/* ---------- Exams, your own papers and resources ---------- */
+textarea { width: 100%; min-height: 120px; padding: 10px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface-2); font: inherit; font-size: 1rem; line-height: 1.5; resize: vertical; }
+textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.field textarea { font-weight: 400; }
+
+/* the exam you are studying, on the home sky */
+.course-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 40px; margin-bottom: 14px; padding: 6px 14px 6px 14px; border: 1.5px solid rgb(255 255 255 / .45); border-radius: 999px; background: rgb(255 255 255 / .14); color: #fff; backdrop-filter: blur(8px); text-shadow: none; font-size: .92rem; text-align: left; }
+.course-chip:hover { background: rgb(255 255 255 / .24); }
+.course-chip .chip-label { opacity: .8; font-weight: 500; flex: none; }
+.course-chip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.caret { flex: none; width: 8px; height: 8px; margin: -3px 2px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; rotate: 45deg; }
+
+.view-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.tag { display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 99px; background: var(--gold); color: #261b00; font-size: .72rem; font-weight: 700; vertical-align: 1px; }
+.row-tools { display: flex; gap: 16px; margin-top: 2px; font-size: .88rem; }
+.row-tools .link-btn { min-height: 32px; padding: 2px 0; }
+.link-btn.danger { color: #b8242f; }
+:root[data-theme="dark"] .link-btn.danger { color: #ff9ea3; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .link-btn.danger { color: #ff9ea3; } }
+
+/* topics of a paper you made */
+.unit-wrap { display: inline-flex; align-items: center; border-radius: 999px; background: #fff; }
+.unit-wrap:has(.unit[aria-pressed="true"]) { background: var(--gold); }
+.unit-wrap .unit { padding-right: 8px; background: transparent; }
+.unit-x { display: grid; place-items: center; width: 34px; height: 34px; margin-right: 4px; flex: none; border: 0; border-radius: 50%; background: transparent; color: #191a42; opacity: .55; }
+.unit-wrap:has(.unit[aria-pressed="true"]) .unit-x { color: #261b00; }
+.unit-x:hover, .unit-x:focus-visible { opacity: 1; background: rgb(0 0 0 / .08); }
+.unit-x .ico { width: 16px; height: 16px; }
+.unit-add { display: inline-flex; gap: 8px; min-width: min(280px, 100%); }
+.unit-add input { min-height: 42px; border-radius: 999px; border-color: transparent; background: rgb(255 255 255 / .9); color: #191a42; }
+.unit-add input::placeholder { color: #5b5e86; }
+.unit-add .btn { min-width: 42px; min-height: 42px; padding: 0; flex: none; }
+
+/* a note you wrote, shown in the preview window */
+.note-view { flex: 1; min-width: 0; overflow-y: auto; padding: clamp(18px, 4vw, 36px); background: var(--surface); color: var(--ink); }
+.note-meta { color: var(--muted); font-size: .9rem; }
+.note-text { max-width: 70ch; margin-top: 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.05rem; line-height: 1.65; }
+
+/* windows for exams and resources */
+.wide-dialog { width: min(520px, 100% - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 22px; }
+#examDlg[open], #courseDlg[open], #resDlg[open] { display: grid; gap: 14px; animation: rise .25s ease-out; }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.dlg-head h2 { font-size: 1.4rem; }
+.dlg-sub { margin-top: 6px; font-size: 1.05rem; }
+.dlg-foot { align-items: center; }
+.dlg-foot .btn-danger { margin-right: auto; }
+#examDlg .options { max-height: none; overflow: visible; }
+.option.make { --c: var(--accent); border-style: dashed; background: transparent; }
+label.option { cursor: pointer; }
+label.option:focus-within { outline: 3px solid var(--accent); outline-offset: 2px; }
+.option.make b::before { content: "+ "; }
+.option b { overflow-wrap: anywhere; }
+
+/* editing the papers of an exam */
+.paper-set { display: grid; gap: 10px; margin: 0; padding: 0; }
+.paper-set legend { padding: 0; }
+.paper-rows { display: grid; gap: 8px; }
+.paper-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.paper-set .btn { justify-self: start; }
+.paper-set .icon-btn.small { border-color: var(--line); }
+#setupEditor { display: grid; gap: 14px; }
+#setupOwn { display: grid; gap: 14px; }
+#setupOfficial { display: grid; gap: 14px; }
+
+/* My exams on the profile page */
+.exam-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 20px; }
+.exam-card { display: grid; gap: 16px; align-content: space-between; min-width: 0; padding: 20px 20px 20px 26px; border-radius: 24px; background: linear-gradient(90deg, var(--c) 8px, var(--surface) 8px); box-shadow: var(--shadow); }
+.exam-card h3 { font-size: 1.15rem; overflow-wrap: anywhere; }
+.exam-card h3 em { display: inline-block; margin-left: 10px; padding: 1px 10px; border-radius: 99px; background: var(--gold); color: #261b00; font: 700 .76rem var(--body); vertical-align: 2px; }
+.exam-card p { color: var(--muted); font-size: .92rem; line-height: 1.4; }
+.exam-card .exam-meta { margin-top: 4px; font-weight: 600; }
+.exam-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 640px) {
+  .view-actions { width: 100%; }
+  .view-actions .btn { flex: 1 1 auto; }
+  .wide-dialog { padding: 18px; }
+}
+@media (max-width: 640px) {
+  .viewer.is-note .viewer-actions { width: auto; }
+  .viewer.is-note .viewer-head h2 { flex-basis: 0; }
+}

@@ -1,10 +1,15 @@
 /* =========================================================
    THIS IS THE ONLY FILE YOU NEED TO EDIT.
-   Subjects, files, classes, dates and notices below are SAMPLES.
+   Your course, subjects, files, classes, dates and notices
+   below are SAMPLES. Replace them with your own.
 
    In Google Drive: right click a file or folder > Share >
    General access: "Anyone with the link" (Viewer) > Copy link.
    Paste that link between the quotes "".
+
+   Students can also make their own exams and add their own
+   links and notes. That stays on their device. What you write
+   here is the official course that you update for everyone.
    ========================================================= */
 
 const SITE = {
@@ -16,6 +21,23 @@ const SITE = {
   counter: true,    // shows "visitors so far" in the footer. false turns it off (see README)
   demo: true        // set to false after you add your own content
 };
+
+/* ---------- Your course (exam) ----------
+   The FIRST course is the default. Every new student starts here and
+   you update it by editing this file.
+   id    : short unique name, no spaces (don't change it later)
+   name  : shown to students
+   about : one line shown when a student picks an exam
+   date  : optional exam date, YYYY-MM-DD, starts a countdown
+
+   Want students to choose between several official exams? Add more
+   lines here, then add  course: "their-id"  to every subject of that
+   exam in SUBJECTS below. Subjects without a course belong to the
+   first one. If your course has no semesters, leave semester out.  */
+const COURSES = [
+  { id: "msc", name: "MSc Mathematics, 1st year", about: "Core papers, DSE electives, notes and question papers.", date: "" }
+  // , { id: "net", name: "NET Mathematics", about: "Revision notes and previous papers.", date: "2027-06-20" }
+];
 
 /* The elective boxes every student fills in each semester */
 const ELECTIVE_SLOTS = ["DSE1", "DSE2", "DSE3"];
@@ -123,7 +145,8 @@ const TIMETABLE = [
 
 /* Exam dates. date format: YYYY-MM-DD
    Students see exams of their own papers in their current semester.
-   Leave subject out for a date everyone should see.               */
+   Leave subject out for a date everyone should see (add
+   course: "its-id" to show it only in that exam).                 */
 const EXAMS = [
   { subject: "real",     title: "End semester exam", date: "2026-12-12", time: "10:00" },
   { subject: "algebra",  title: "End semester exam", date: "2026-12-15", time: "10:00" },
@@ -134,7 +157,8 @@ const EXAMS = [
   { subject: "topology", title: "End semester exam", date: "2027-05-13", time: "10:00" }
 ];
 
-/* Short messages for your classmates                              */
+/* Short messages for your classmates. Add  course: "its-id"  to show
+   a notice only to students of that exam.                         */
 const NOTICES = [
   { date: "2026-11-25", title: "Welcome to the shelf", text: "Choose your electives and find notes, papers and assignments." },
   { date: "2026-11-20", title: "Share your notes",     text: "Have good handwritten notes? Send them to me and I will add them here." }
