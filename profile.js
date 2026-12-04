@@ -27,20 +27,64 @@
 
   App.profileChanged = () => { App.library.reset(); App.render(); };
 
-  /* ---------- First visit ---------- */
+  /* ---------- First visit: name, exam, papers ---------- */
   const setup = $("setup");
-  let draft, step, openSemesters;
+  const OWN = "own"; // the "make my own exam" choice
+  let draft, step, openSemesters, editor;
+
+  // Official exams that ask for more than "all papers included": semesters or electives
+  const needsPapers = (pick) => {
+    if (pick === OWN) return true;
+    App.lookAt(pick);
+    return semesters.length > 1 || App.hasElectives;
+  };
+  const stepsLeft = () => (draft.pick && !needsPapers(draft.pick) ? 2 : 3);
 
   function paintSetup() {
     setup.querySelectorAll("[data-step]").forEach((n) => (n.hidden = Number(n.dataset.step) !== step));
-    $("setupTitle").textContent = step === 2 ? "Pick your electives" : `Welcome to ${SITE.name}`;
-    $("setupStep").textContent = App.hasElectives ? `Step ${step} of 2` : "Set up your profile";
+    const own = draft.pick === OWN;
+    $("setupTitle").textContent = step === 1 ? `Welcome to ${SITE.name}` : step === 2 ? "What are you studying for?"
+      : own ? "Make your exam" : App.hasElectives ? "Pick your papers" : "Your papers";
+    $("setupStep").textContent = `Step ${step} of ${step === 3 ? 3 : stepsLeft()}`;
     $("setupBack").hidden = step === 1;
-    $("setupNext").textContent = step === 2 || !App.hasElectives ? "Create profile" : "Continue";
-    if (step === 2) paintSetupElectives();
+    $("setupNext").textContent = step === 1 ? "Continue" : step === 2 && needsPapers(draft.pick) ? "Continue" : "Start studying";
+    if (step === 2) paintSetupExams();
+    if (step === 3) paintSetupPapers();
+  }
+
+  function paintSetupExams() {
+    const options = [...App.officialCourses.map((c, i) => ({ id: c.id, name: c.name, text: c.about || "Official course", tone: i })),
+      { id: OWN, name: "Make my own exam", text: "Add your own papers, topics, links and notes.", tone: App.officialCourses.length }];
+    $("setupExams").replaceChildren(...options.map((o) => el("button", { type: "button", class: `option${o.id === OWN ? " make" : ""}`,
+      style: o.id === OWN ? "" : tint(App.shade(o.tone + 2)), "aria-pressed": String(draft.pick === o.id), "data-fk": `setup-exam:${o.id}`,
+      onclick: () => {
+        draft.pick = o.id;
+        draft.electives = {};
+        paintSetup();
+        setup.querySelector(`[data-fk="setup-exam:${o.id}"]`)?.focus();
+      } }, el("b", {}, o.name), el("span", {}, o.text))));
+  }
+
+  function paintSetupPapers() {
+    const own = draft.pick === OWN;
+    $("setupOwn").hidden = !own;
+    $("setupOfficial").hidden = own;
+    if (own) {
+      App.lookAt(null);
+      if (!editor) editor = App.courseEditor($("setupEditor"), {});
+      return;
+    }
+    App.lookAt(draft.pick);
+    if (!semesters.includes(draft.semester)) draft.semester = semesters[0];
+    $("setupSemBox").hidden = semesters.length < 2;
+    paintSemesterRadios($("setupSemesters"), draft.semester, (sem) => { draft.semester = sem; paintSetupPapers(); });
+    $("setupPapersNote").textContent = App.hasElectives ? "Your core papers are already added. Pick your electives now, or later."
+      : `All ${App.subjects.filter((x) => x.course === draft.pick).length} papers are on your shelf.`;
+    paintSetupElectives();
   }
 
   function paintSetupElectives() {
+    if (!App.hasElectives) return $("setupElectives").replaceChildren();
     const pick = (sem, slot, id) => {
       draft.electives = App.withElective(draft.electives, sem, slot, id);
       paintSetupElectives();
@@ -48,7 +92,7 @@
     };
     const fields = (sem) => electiveFields(sem, draft.electives, pick, "setup");
     $("setupElectives").replaceChildren(
-      el("h3", {}, semesterName(draft.semester)), fields(draft.semester),
+      semesters.length > 1 && el("h3", {}, semesterName(draft.semester)), fields(draft.semester),
       ...semesters.filter((s) => s !== draft.semester).map((sem) => el("details",
         { open: openSemesters.has(sem), ontoggle: (e) => (e.target.open ? openSemesters.add(sem) : openSemesters.delete(sem)) },
         el("summary", {}, `${semesterName(sem)} electives (optional)`), fields(sem))));
@@ -56,8 +100,9 @@
 
   App.openSetup = () => {
     if (App.profile() || setup.open) return;
-    draft = { name: "", semester: null, electives: {} };
+    draft = { name: "", pick: App.officialCourses[0].id, semester: null, electives: {} };
     step = 1;
+    editor = null;
     openSemesters = new Set();
     $("setupForm").reset();
     $("setupForm").elements.name.value = store.get("name", ""); // name from the earlier version
@@ -72,43 +117,74 @@
   };
 
   function finishSetup(message) {
+    App.lookAt(null);
     setup.close();
-    App.profileChanged();
+    App.courseChanged();
     toast(message);
     App.celebrate();
     window.dispatchEvent(new Event("shelf:ready"));
   }
 
-  $("setupForm").addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (step === 1) {
-      const data = new FormData(e.target);
-      draft.name = data.get("name").trim();
-      draft.semester = Number(data.get("semester"));
-      if (!draft.name) {
-        $("setupError").textContent = "Enter your name to continue.";
-        return e.target.elements.name.focus();
-      }
-      if (!draft.semester) return ($("setupError").textContent = "Choose your current semester.");
-      $("setupError").textContent = "";
-      if (App.hasElectives) {
-        step = 2;
-        paintSetup();
-        return $("setupElectives").querySelector("select")?.focus();
-      }
-    }
-    App.saveProfile({ ...draft, createdAt: Date.now() });
+  function createProfile() {
+    const own = draft.pick === OWN;
+    const id = own ? App.createCourse(draft.exam).id : draft.pick;
+    App.lookAt(null);
+    App.saveProfile({ name: draft.name, course: id, courses: own ? [] : [id], electives: draft.electives,
+      ...(!own && draft.semester ? { sems: { [id]: draft.semester } } : {}), createdAt: Date.now() });
     App.askToKeepData();
     finishSetup(`Welcome, ${draft.name}. Your profile is saved.`);
+  }
+
+  $("setupForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const error = $("setupError");
+    if (step === 1) {
+      draft.name = new FormData(e.target).get("name").trim();
+      if (!draft.name) {
+        error.textContent = "Enter your name to continue.";
+        return e.target.elements.name.focus();
+      }
+      error.textContent = "";
+      step = 2;
+      paintSetup();
+      return $("setupExams").querySelector('[aria-pressed="true"]')?.focus();
+    }
+    if (step === 2) {
+      if (needsPapers(draft.pick)) {
+        step = 3;
+        paintSetup();
+        return (draft.pick === OWN ? $("setupEditor").querySelector("input") : $("setupElectives").querySelector("select"))?.focus();
+      }
+      return createProfile();
+    }
+    if (draft.pick === OWN) {
+      const exam = editor.read();
+      if (exam.error) {
+        error.textContent = exam.error;
+        return editor.focus(exam.field);
+      }
+      draft.exam = exam;
+    }
+    error.textContent = "";
+    createProfile();
   });
-  $("setupBack").addEventListener("click", () => { step = 1; paintSetup(); });
+  $("setupForm").addEventListener("input", () => { $("setupError").textContent = ""; });
+  $("setupBack").addEventListener("click", () => {
+    step -= 1;
+    $("setupError").textContent = "";
+    paintSetup();
+  });
   // The profile is needed once, so the setup stays until it is done
   setup.addEventListener("cancel", (e) => e.preventDefault());
   setup.addEventListener("close", () => setTimeout(() => { if (!App.profile() && !setup.open) setup.showModal(); }));
 
   /* ---------- Profile page ---------- */
-  document.querySelectorAll("[data-semesters]").forEach((box) => box.replaceChildren(...semesters.map((sem) =>
-    el("label", {}, el("input", { type: "radio", name: "semester", value: sem, "data-fk": `radio:${sem}` }), el("span", {}, semesterName(sem))))));
+  // Semester buttons for the exam that is open
+  function paintSemesterRadios(box, current, onPick) {
+    box.replaceChildren(...semesters.map((sem) => el("label", {},
+      el("input", { type: "radio", name: "semester", value: sem, checked: sem === current, "data-fk": `radio:${sem}`, onchange: () => onPick(sem) }),
+      el("span", {}, semesterName(sem)))));
+  }
 
   async function paintStorageNote() {
     let text = "Saved in this browser on this device. Clearing browsing data removes it, so keep a backup.";
@@ -128,15 +204,28 @@
     const me = App.profile();
     if (!me) return;
     const current = App.semester();
+    const many = semesters.length > 1;
     const form = $("profileForm");
     if (document.activeElement !== form.elements.name) form.elements.name.value = me.name;
-    form.querySelectorAll('[name="semester"]').forEach((r) => (r.checked = Number(r.value) === current));
+    $("semesterBox").hidden = !many;
+    if (many) paintSemesterRadios($("semesterRadios"), current, (sem) => {
+      App.setSemester(sem);
+      App.profileChanged();
+      toast("Profile saved");
+    });
 
-    const picked = App.papers(current).filter((p) => p.subject).length;
+    const shelf = App.papers(current);
+    const picked = shelf.filter((p) => p.subject).length;
     const initials = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0].toUpperCase()).join("");
     $("idCard").replaceChildren(el("span", { class: "avatar", "aria-hidden": "true" }, initials),
-      el("div", {}, el("h2", {}, me.name), el("p", {}, `${semesterName(current)} student`), el("p", {}, SITE.college),
-        el("p", {}, `${picked} of ${App.papers(current).length} papers on your shelf`)));
+      el("div", {}, el("h2", {}, me.name), el("p", {}, many ? `${semesterName(current)} student` : `Studying ${App.course.name}`), el("p", {}, SITE.college),
+        el("p", {}, `${picked} of ${shelf.length} papers on your shelf`)));
+
+    App.paintMyExams();
+    const mine = !!App.course.mine;
+    $("hPapers").textContent = mine ? `Papers in ${App.course.name}` : "Your papers";
+    $("papersNote").textContent = mine ? "Add or rename papers from My exams. Add topics inside each paper in the Library."
+      : App.hasElectives ? "Core papers are fixed. Changes save automatically." : "These papers come with the exam.";
 
     const pick = (sem, slot, id) => {
       App.setElective(sem, slot, id);
@@ -144,46 +233,28 @@
       toast(id ? `${slot} saved` : `${slot} removed`);
     };
     $("profilePapers").replaceChildren(...semesters.map((sem) => el("div", { class: "paper-card" },
-      el("h3", {}, semesterName(sem), sem === current && el("em", {}, "Current")),
-      el("ul", { class: "core-list" }, App.papers(sem).filter((p) => !p.slot).map(({ subject: s }) =>
-        el("li", { style: tint(s) }, el("b", {}, s.name), el("span", {}, "Core")))),
+      el("h3", {}, App.termLabel(sem), many && sem === current && el("em", {}, "Current")),
+      el("ul", { class: "core-list" }, App.papers(sem).filter((p) => !p.slot).map(({ label, subject: s }) =>
+        el("li", { style: tint(s) }, el("b", {}, s.name), el("span", {}, label)))),
       App.hasElectives && electiveFields(sem, me.electives, pick, "profile"))));
     paintStorageNote();
   };
 
   $("profileForm").addEventListener("submit", (e) => { e.preventDefault(); document.activeElement.blur(); });
   $("profileForm").addEventListener("change", (e) => {
-    if (e.target.name === "name") {
-      const name = e.target.value.trim();
-      if (!name) {
-        e.target.value = App.profile().name;
-        return toast("Your name can't be empty.");
-      }
-      App.saveProfile({ name });
-      App.render();
-    } else {
-      App.saveProfile({ semester: Number(e.target.value) });
-      App.profileChanged();
+    if (e.target.name !== "name") return; // the semester buttons save themselves
+    const name = e.target.value.trim();
+    if (!name) {
+      e.target.value = App.profile().name;
+      return toast("Your name can't be empty.");
     }
+    App.saveProfile({ name });
+    App.render();
     toast("Profile saved");
   });
 
   /* ---------- Backup, restore, erase ---------- */
-  $("backupBtn").addEventListener("click", async () => {
-    const name = `msc-shelf-backup-${App.dateKey()}.json`;
-    const file = new File([JSON.stringify(App.backup(), null, 2)], name, { type: "application/json" });
-    // Phones that can share files offer "Save to Files", chat apps and so on
-    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); return; }
-      catch (error) { if (error.name === "AbortError") return; }
-    }
-    const link = el("a", { href: URL.createObjectURL(file), download: name });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    toast("Backup downloaded");
-  });
+  $("backupBtn").addEventListener("click", () => App.saveFile(`msc-shelf-backup-${App.dateKey()}.json`, JSON.stringify(App.backup(), null, 2)));
 
   document.querySelectorAll("[data-restore]").forEach((input) => input.addEventListener("change", async () => {
     const file = input.files[0];
@@ -199,7 +270,7 @@
     }
     App.askToKeepData();
     if (setup.open) finishSetup("Backup restored");
-    else { App.profileChanged(); toast("Backup restored"); }
+    else { App.courseChanged(); toast("Backup restored"); }
   }));
 
   $("eraseBtn").addEventListener("click", () => {
@@ -221,7 +292,7 @@
       toast(message);
     };
     $("pickerTitle").textContent = `Choose ${slot}`;
-    $("pickerSem").textContent = semesterName(sem);
+    $("pickerSem").textContent = App.termLabel(sem);
     $("pickerList").replaceChildren(...(options.length ? options.map((s) => {
       const other = takenBy(s, slot, App.profile()?.electives);
       return el("button", { type: "button", class: "option", style: tint(s), "aria-pressed": String(s === current), disabled: !!other,

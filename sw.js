@@ -2,9 +2,9 @@
    the saved copy is used only when the internet is slow or missing. */
 // The cache name includes the site's address, so other GitHub Pages sites on your account are left alone
 const PREFIX = `msc-shelf:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v5`;
+const CACHE = `${PREFIX}v6`;
 const CORE = [
-  "./", "index.html", "style.css", "data.js", "core.js", "library.js", "companion.js", "profile.js", "app.js", "counter.js", "pwa.js",
+  "./", "index.html", "style.css", "data.js", "core.js", "library.js", "companion.js", "exams.js", "profile.js", "app.js", "counter.js", "pwa.js",
   "room.css", "scenes.js", "soundlab.js", "room.js",
   "scenes/tokyo.jpg", "scenes/nyc.jpg", "scenes/autumn.jpg", "scenes/garden.jpg", "scenes/winter.jpg",
   "scenes/fire.jpg", "scenes/ocean.jpg", "scenes/aurora.jpg", "scenes/space.jpg",

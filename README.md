@@ -1,16 +1,23 @@
 # MSc Shelf
 
-A study companion for MSc first year. It installs like an app, and every student
-sets up their own profile that stays on their own phone or computer.
+A self-study companion. It installs like an app, and every student sets up their own
+profile that stays on their own phone or computer.
+
+There is one **default course** that you manage in `data.js` (your MSc content). Students
+can also **pick another exam, make their own exam with their own papers, and add their own
+links, YouTube videos and notes**. Everything a student adds stays on their device.
 
 ## What students get
-- **First visit:** a short setup for name, current semester and electives
+- **First visit:** three short steps: name, the exam they are studying for, and their papers (semester and electives for your MSc course, or their own paper list for an exam they make)
+- **Exams:** switch between exams from the home screen. Add an official exam you listed, make a new one, edit its papers, or import one a friend shared as a file
+- **Own resources:** in the Library, **Add resource** saves a link (Google Drive, YouTube or any web page) or a typed note under any paper. They can edit or delete them. YouTube links play inside the app
+- **Own topics:** in an exam they made, students add their own topics to each paper and tick them off, with a progress ring
 - **Home:** greeting, today's classes, exam countdown, a bookshelf of their papers, recent files, progress, notices
 - **Library:** their papers only, with search, filters, saved files, preview, download, share and a syllabus checklist
 - **Planner:** to-do list, own exam dates, and a weekly timetable. Students can **add their own entries** (study hours, tuition, gym) beside the class timetable, repeat them on several days, edit and remove them
 - **Focus room:** full-screen study timer with nine scenes (five real rain, city and snow videos), real recorded sounds you can mix, thunder with lightning, plus daily minutes, streak and a 7 day chart
 - **Footer:** a total visitors counter
-- **Profile:** change name, semester or electives; save and restore a backup
+- **Profile:** change name, semester or electives; manage "My exams"; save and restore a backup
 - **App features:** install to home screen, offline opening, dark mode
 
 The subjects, files, classes and dates that come with it are **samples**. Replace them with yours.
@@ -78,6 +85,25 @@ quote or bracket is usually missing.
 Drive links: right click a file or folder > **Share** > General access:
 **Anyone with the link** (Viewer) > **Copy link**.
 
+### Your default course, and more exams
+
+`COURSES` lists the official exams. **The first one is the default**: every new student
+starts there, and you update it by editing `data.js` (papers, files, dates, notices).
+
+```js
+const COURSES = [
+  { id: "msc", name: "MSc Mathematics, 1st year", about: "Core papers, DSE electives, notes and question papers.", date: "" },
+  { id: "net", name: "NET Mathematics", about: "Revision notes and previous papers.", date: "2027-06-20" }
+];
+```
+
+- `date` (optional, `YYYY-MM-DD`) shows an exam countdown on students' home screen.
+- To give an exam its papers, add `course: "net"` to each paper in `SUBJECTS`. Papers without `course` belong to the first course.
+- An exam with no semesters needs no `semester` field. Students then see a plain list of papers.
+- `NOTICES` and `EXAMS` entries can also have `course: "net"` so they only show in that exam.
+- Students can **add or remove** your official exams under Profile > My exams. Your first course is not forced on anyone.
+- Keep each `id` the same once students use it. Their progress is saved under it.
+
 ### Core papers and electives
 
 ```js
@@ -136,8 +162,12 @@ Without a key, a paper with only a folder link shows that folder, but search can
 
 ## 3. Where students' data is kept
 
-The profile, electives, syllabus ticks, tasks, exam dates, their own timetable entries, saved and recent files, study
-time and theme are saved **in the browser on that device**. There is no account or
+The profile, exams and papers they made, their own links and notes, electives, syllabus ticks, tasks, exam dates, their
+own timetable entries, saved and recent files, study time and theme are saved **in the browser on that device**.
+Their own resources are never uploaded, so you cannot see them and other students cannot either.
+A student can share an exam they made (with its links and notes) from **Profile > My exams > Edit papers > Share file**.
+Browsers keep about 5 MB per site, which is thousands of links and many pages of notes. Files themselves can't be added, only links:
+students should upload a file to their own Google Drive and paste its link. There is no account or
 database, and you cannot see any of it.
 
 | Situation | What happens |
@@ -187,6 +217,7 @@ would share the same saved data. Separate them in `core.js` before doing that.
 | soundlab.js | Made-by-code sounds: deep hum, brown noise, and a backup if a recording can't load |
 | counter.js | Total visitors counter |
 | CREDITS.md | Who made the videos and sounds |
+| exams.js | Switching exams, making and editing a student's own exam |
 | core.js, library.js, companion.js, profile.js, app.js | How the app works |
 | pwa.js, sw.js, manifest.webmanifest, icons/ | Install and offline support |
 

@@ -67,7 +67,8 @@
     const mark = hello === "Up late" ? "?" : "";
     $("greeting").replaceChildren(...(name ? [el("span", {}, `${hello},`), " ", el("span", {}, `${name}${mark}`)] : [`${hello}${mark}`]));
     $("skyDate").textContent = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
-    $("profileLink").textContent = `Semester ${App.semester()}, edit profile`;
+    $("profileLink").textContent = semesters.length > 1 ? `Semester ${App.semester()}, edit profile` : "Edit profile";
+    $("courseChipName").textContent = App.course.name;
 
     const exam = App.allExams()[0];
     const open = store.get("tasks", []).filter((x) => !x.done).length;
@@ -121,7 +122,7 @@
     const d = App.parseDate(e.date);
     return el("li", { class: "ticket", style: tint(e.info) },
       el("div", { class: "ticket-date" }, el("b", {}, String(d.getDate())), el("span", {}, d.toLocaleDateString("en-IN", { month: "short" }))),
-      el("div", { class: "ticket-text" }, el("b", {}, e.info?.name || e.title), el("span", {}, e.info ? e.title : e.mine ? "Added by you" : "For everyone")),
+      el("div", { class: "ticket-text" }, el("b", {}, e.headline || e.info?.name || e.title), el("span", {}, e.sub || (e.info ? e.title : e.mine ? "Added by you" : "For everyone"))),
       el("div", { class: "ticket-left" }, e.days === 0 ? el("b", { class: "word" }, "Today") : [el("b", {}, String(e.days)), el("span", {}, e.days === 1 ? "day left" : "days left")]),
       removable && e.mine && el("button", { type: "button", class: "icon-btn small", "aria-label": `Remove ${e.title}`, "data-fk": `exam:${e.id}`,
         onclick: () => { store.set("exams", store.get("exams", []).filter((x) => x.id !== e.id)); App.render(); } }, icon("trash")));
@@ -130,16 +131,18 @@
   function renderShelves() {
     let i = 0, gaps = 0;
     const current = App.semester();
+    const many = semesters.length > 1;
+    const own = !!App.course.mine;
     $("shelves").replaceChildren(...[current, ...semesters.filter((s) => s !== current)].map((sem) => {
       const books = App.papers(sem).map(({ slot, label, subject: s }, n) => {
         const height = [100, 96, 104, 90, 98, 93, 101][n % 7];
         if (!s) { // not picked yet: just the box name, no book
           gaps++;
           return el("button", { type: "button", class: "gap", style: `--h:${height}`, "data-fk": `gap:${sem}:${slot}`,
-            "aria-label": `Choose ${slot} for Semester ${sem}`, onclick: () => App.openPicker(sem, slot) }, slot);
+            "aria-label": `Choose ${slot} for ${App.termLabel(sem)}`, onclick: () => App.openPicker(sem, slot) }, slot);
         }
         const p = App.progressOf(s);
-        const about = `${s.name}, ${label}, ${Math.round(p.ratio * 100)}% of syllabus done`;
+        const about = `${s.name}, ${label}, ${Math.round(p.ratio * 100)}% of ${s.mine ? "topics" : "syllabus"} done`;
         return el("a", { class: "book", href: `#subject=${encodeURIComponent(s.id)}`, "data-id": s.id, title: about,
           "data-fk": `book:${s.id}`, "aria-label": about,
           style: `${tint(s)};--h:${height};--i:${i++};--p:${p.ratio}` },
@@ -147,10 +150,12 @@
           el("span", { class: "book-name" }, s.name),
           el("span", { class: "book-count" }, label));
       });
+      if (own) books.push(el("button", { type: "button", class: "gap", style: "--h:94", "data-fk": "add-paper", "aria-label": "Add a paper to this exam",
+        onclick: () => App.openCourseEditor(App.courseId) }, "+"));
       return el("div", { class: "shelf" }, el("div", { class: "books" }, books),
-        el("h3", {}, `Semester ${sem}`, sem === current && el("em", {}, "Current")));
+        el("h3", {}, App.termLabel(sem), many && sem === current && el("em", {}, "Current")));
     }));
-    $("shelfNote").textContent = `${gaps ? "Tap an empty DSE space to choose that elective. " : ""}The gold ribbon grows as you tick off syllabus units.`;
+    $("shelfNote").textContent = `${gaps ? "Tap an empty DSE space to choose that elective. " : ""}The gold ribbon grows as you tick off ${own ? "topics" : "syllabus units"}.`;
   }
 
   function renderRecents() {
@@ -181,7 +186,7 @@
     $("progress").replaceChildren(el("div", { class: "progress-card" },
       el("div", { class: "ring big", style: `--p:${Math.round(ratio * 100)}`, role: "img", "aria-label": `${Math.round(ratio * 100)}% of syllabus done` },
         el("span", {}, `${Math.round(ratio * 100)}%`)),
-      el("div", {}, el("p", {}, `${totals.count} of ${totals.total} units done in Semester ${sem}`),
+      el("div", {}, el("p", {}, totals.total ? `${totals.count} of ${totals.total} ${App.course.mine ? "topics" : "units"} done${semesters.length > 1 ? ` in Semester ${sem}` : ""}` : "Add topics to your papers in the Library to track your progress."),
         el("div", { class: "stats" }, stat(String(focusLog()[dateKey()]?.min || 0), "minutes focused today"), stat(String(streak()), "day streak")),
         missing.length > 0 && el("button", { type: "button", class: "card-link", "data-fk": "pick-next",
           onclick: () => App.openPicker(sem, missing[0].slot) }, `Choose ${listOf(missing.map((p) => p.slot))}`))));

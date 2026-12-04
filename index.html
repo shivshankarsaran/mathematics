@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>MSc Shelf</title>
-  <meta name="description" content="Study companion for MSc first year: notes, question papers, timetable, planner and focus timer.">
+  <meta name="description" content="Self-study companion: choose your exam and papers, add your own notes and links, plan your week and focus.">
   <meta name="theme-color" content="#eef0fc">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -60,6 +60,7 @@
           <div class="sky" id="sky">
             <div class="sky-art" id="skyArt" aria-hidden="true"></div>
             <div class="sky-content">
+              <button type="button" class="course-chip" id="courseChip" aria-haspopup="dialog"><span class="chip-label">Studying</span><b id="courseChipName"></b><span class="caret" aria-hidden="true"></span></button>
               <p class="sky-date" id="skyDate"></p>
               <h1 id="greeting">Hello</h1>
               <p class="sky-line" id="skyLine"></p>
@@ -102,8 +103,11 @@
         <!-- Library -->
         <section class="view" data-view="library" aria-labelledby="hLibrary" hidden>
           <header class="view-head">
-            <h1 id="hLibrary">Library</h1>
-            <a class="btn btn-quiet" id="mainFolder" target="_blank" rel="noopener" hidden>Open full Drive</a>
+            <div><h1 id="hLibrary">Library</h1><p id="libraryCourse"></p></div>
+            <div class="view-actions">
+              <a class="btn btn-quiet" id="mainFolder" target="_blank" rel="noopener" hidden>Open full Drive</a>
+              <button type="button" class="btn btn-solid" id="addResource"><span data-icon="plus"></span>Add resource</button>
+            </div>
           </header>
           <div class="toolbar">
             <label class="search">
@@ -230,18 +234,22 @@
               <h2 class="sr-only" id="hDetails">Your details</h2>
               <form class="card" id="profileForm">
                 <label class="field">Your name <input name="name" maxlength="24" autocomplete="given-name" enterkeyhint="done"></label>
-                <fieldset><legend>Current semester</legend><div class="radios" data-semesters></div></fieldset>
+                <fieldset id="semesterBox"><legend>Current semester</legend><div class="radios" id="semesterRadios"></div></fieldset>
               </form>
             </section>
+            <section class="block wide" aria-labelledby="hExams">
+              <div class="block-head"><h2 id="hExams">My exams</h2><button type="button" class="btn btn-quiet" id="addExam"><span data-icon="plus"></span>Add or switch exam</button></div>
+              <div class="exam-cards" id="myExams"></div>
+            </section>
             <section class="block wide" aria-labelledby="hPapers">
-              <div class="block-head"><h2 id="hPapers">Your papers</h2><p>Core papers are fixed. Changes save automatically.</p></div>
+              <div class="block-head"><h2 id="hPapers">Your papers</h2><p id="papersNote">Core papers are fixed. Changes save automatically.</p></div>
               <div class="paper-cards" id="profilePapers"></div>
             </section>
             <section class="block wide" aria-labelledby="hData">
               <div class="block-head"><h2 id="hData">Your data</h2></div>
               <div class="card">
                 <p id="storageNote"></p>
-                <p class="note">A backup file holds your profile, progress, tasks and study time. Use it to move to another phone or computer.</p>
+                <p class="note">A backup file holds your profile, exams, resources, progress, tasks and study time. Use it to move to another phone or computer.</p>
                 <div class="form-row">
                   <button type="button" class="btn btn-solid" id="backupBtn"><span data-icon="download"></span>Save backup</button>
                   <label class="btn btn-quiet">Restore backup<input class="sr-only" type="file" accept=".json,application/json" data-restore></label>
@@ -255,7 +263,7 @@
 
       <footer class="footer">
         <p id="footerBy"></p>
-        <p>Files open from Google Drive. If one asks you to request access, tell the person who shared this app.</p>
+        <p>Official files open from Google Drive. If one asks you to request access, tell the person who shared this app. What you add yourself stays on your device.</p>
         <p class="visits" id="visits" hidden><span class="visits-dot" aria-hidden="true"></span><b id="visitCount">0</b><span id="visitLabel">visitors so far</span></p>
       </footer>
     </div>
@@ -287,12 +295,22 @@
             <details><summary>Show me how</summary><ol id="iosSteps"></ol></details>
           </div>
           <label class="field">Your name <input name="name" maxlength="24" autocomplete="given-name" enterkeyhint="next"></label>
-          <fieldset><legend>Your current semester</legend><div class="radios" data-semesters></div></fieldset>
           <label class="restore">Moving from another device? Restore a backup<input class="sr-only" type="file" accept=".json,application/json" data-restore></label>
         </div>
         <div class="setup-step" data-step="2" hidden>
-          <p>Your core papers are already added. Pick your electives now, or later.</p>
-          <div id="setupElectives"></div>
+          <p>Choose what you are studying for. You can add more exams later.</p>
+          <div class="options" id="setupExams" role="group" aria-label="Exam"></div>
+        </div>
+        <div class="setup-step" data-step="3" hidden>
+          <div id="setupOwn" hidden>
+            <p>Name your exam and add its papers. Then add your own notes and links to each paper.</p>
+            <div id="setupEditor"></div>
+          </div>
+          <div id="setupOfficial" hidden>
+            <fieldset id="setupSemBox"><legend>Your current semester</legend><div class="radios" id="setupSemesters"></div></fieldset>
+            <p id="setupPapersNote"></p>
+            <div id="setupElectives"></div>
+          </div>
         </div>
         <p class="error" id="setupError" role="alert"></p>
         <p class="note">Your profile is saved only on this device. No account or password.</p>
@@ -301,6 +319,48 @@
         <button type="button" class="btn btn-quiet" id="setupBack" hidden>Back</button>
         <button class="btn btn-solid" id="setupNext">Continue</button>
       </footer>
+    </form>
+  </dialog>
+
+  <dialog class="small-dialog wide-dialog" id="examDlg" aria-labelledby="examTitle">
+    <div class="dlg-head"><h2 id="examTitle">Your exams</h2><button type="button" class="icon-btn small" id="examClose" aria-label="Close"><span data-icon="close"></span></button></div>
+    <div class="options" id="examList"></div>
+    <h3 class="dlg-sub">Add an exam</h3>
+    <div class="options" id="examAdd"></div>
+  </dialog>
+
+  <dialog class="small-dialog wide-dialog" id="courseDlg" aria-labelledby="courseTitle">
+    <form id="courseForm" novalidate>
+      <div class="dlg-head"><h2 id="courseTitle">Make my exam</h2><button type="button" class="icon-btn small" id="courseClose" aria-label="Close"><span data-icon="close"></span></button></div>
+      <div id="courseEditor"></div>
+      <p class="error" id="courseError" role="alert"></p>
+      <div class="form-row dlg-foot">
+        <button type="button" class="btn btn-danger" id="courseDelete" hidden><span data-icon="trash"></span>Delete exam</button>
+        <button type="button" class="btn btn-quiet" id="courseShare" hidden><span data-icon="share"></span>Share file</button>
+        <button class="btn btn-solid" id="courseSave"><span data-icon="check"></span>Save exam</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="small-dialog wide-dialog" id="resDlg" aria-labelledby="resTitle">
+    <form id="resForm" novalidate>
+      <div class="dlg-head"><h2 id="resTitle">Add a resource</h2><button type="button" class="icon-btn small" id="resClose" aria-label="Close"><span data-icon="close"></span></button></div>
+      <input type="hidden" name="id">
+      <div class="segmented" id="resKind" role="group" aria-label="Kind of resource">
+        <button type="button" data-kind="link" aria-pressed="true">Link</button>
+        <button type="button" data-kind="note" aria-pressed="false">Note</button>
+      </div>
+      <label class="field">Paper <select name="subject" id="resSubject"></select></label>
+      <label class="field">Title <input name="title" maxlength="120" placeholder="e.g. Lecture 3, Chapter 2 summary" autocomplete="off"></label>
+      <label class="field" id="resLinkBox">Link <input name="link" type="url" inputmode="url" maxlength="1000" placeholder="Google Drive, YouTube or any web page" autocomplete="off"></label>
+      <label class="field" id="resNoteBox" hidden>Your note <textarea name="note" rows="7" maxlength="20000" placeholder="Write or paste what you want to remember"></textarea></label>
+      <label class="field">Type <input name="type" maxlength="30" list="resTypes" placeholder="e.g. Notes, Videos, Practice" autocomplete="off"></label>
+      <datalist id="resTypes"></datalist>
+      <p class="error" id="resError" role="alert"></p>
+      <div class="form-row dlg-foot">
+        <button type="button" class="btn btn-quiet" id="resCancel">Cancel</button>
+        <button class="btn btn-solid" id="resSave"><span data-icon="check"></span>Save</button>
+      </div>
     </form>
   </dialog>
 
@@ -415,6 +475,7 @@
   <script src="core.js"></script>
   <script src="library.js"></script>
   <script src="companion.js"></script>
+  <script src="exams.js"></script>
   <script src="profile.js"></script>
   <script src="scenes.js"></script>
   <script src="soundlab.js"></script>

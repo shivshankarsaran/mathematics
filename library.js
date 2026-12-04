@@ -13,11 +13,14 @@
     if (!drive) return missing();
     if (!drive.preview) return void window.open(drive.open, "_blank", "noopener");
     $("viewerTitle").textContent = title;
+    $("viewer").classList.remove("is-note");
+    $("viewerOpen").hidden = false;
+    $("viewerOpen").textContent = drive.kind === "video" ? "Open in YouTube" : /^(file|folder|document|spreadsheets|presentation)$/.test(drive.kind) ? "Open in Drive" : "Open link";
     $("viewerOpen").href = drive.open;
     $("viewerDownload").hidden = !drive.download;
     if (drive.download) $("viewerDownload").href = drive.download;
     // A fresh frame each time keeps the browser's back button clean
-    $("viewerBody").replaceChildren(el("iframe", { src: drive.preview, title: `Preview of ${title}`, allow: "autoplay; fullscreen", allowfullscreen: true }));
+    $("viewerBody").replaceChildren(el("iframe", { src: drive.preview, title: `Preview of ${title}`, allow: "autoplay; fullscreen; picture-in-picture; encrypted-media", allowfullscreen: true }));
     history.pushState({ viewer: true }, "");
     $("viewer").showModal();
   }
@@ -30,9 +33,22 @@
   // The phone's back button closes the preview
   window.addEventListener("popstate", () => { if ($("viewer").open && !history.state?.viewer) $("viewer").close(); });
 
+  // A note you typed yourself opens in the same window
+  function openNote(item) {
+    $("viewerTitle").textContent = item.title;
+    $("viewer").classList.add("is-note");
+    $("viewerOpen").hidden = true;
+    $("viewerDownload").hidden = true;
+    $("viewerBody").replaceChildren(el("article", { class: "note-view" },
+      el("p", { class: "note-meta" }, `${item.type} in ${item.subject.name}`), el("div", { class: "note-text" }, item.note)));
+    history.pushState({ viewer: true }, "");
+    $("viewer").showModal();
+  }
+
   function openFile(item) {
-    if (item.drive) App.addRecent(item);
-    openViewer(item.title, item.drive);
+    if (item.drive || item.note) App.addRecent(item);
+    if (item.note) openNote(item);
+    else openViewer(item.title, item.drive);
     App.render();
   }
 
@@ -45,6 +61,7 @@
 
   function renderFilters() {
     const active = byId.get(state.subject);
+    $("semFilter").hidden = semesters.length < 2;
     pressButtons($("semFilter"), [["all", "Both"], ...semesters.map((s) => [s, `Sem ${s}`])],
       active ? active.semester : shownSemester(), (value) => {
         state.semester = value;
@@ -61,7 +78,7 @@
     $("subjectRail").replaceChildren(...shown.flatMap((sem) => App.papers(sem).map(({ slot, subject: s }) => {
       if (!s) {
         return el("button", { type: "button", class: "empty-slot", "data-fk": `rail:${sem}:${slot}`,
-          "aria-label": `Choose ${slot} for Semester ${sem}`, onclick: () => App.openPicker(sem, slot) },
+          "aria-label": `Choose ${slot} for ${App.termLabel(sem)}`, onclick: () => App.openPicker(sem, slot) },
           shown.length > 1 ? `Sem ${sem} ${slot}` : slot);
       }
       return el("button", { type: "button", style: tint(s), "aria-pressed": String(s.id === state.subject), "data-fk": `rail:${s.id}`,
@@ -80,12 +97,12 @@
     const p = App.progressOf(s);
     const slot = s.slots.find((x) => App.chosen(s.semester, x) === s);
     const free = s.slots.find((x) => !App.chosen(s.semester, x)) || s.slots[0];
-    const paper = s.core ? "Core paper" : slot ? `Your ${slot}` : "Elective you haven't picked";
+    const paper = s.mine ? "Your paper" : s.core ? "Core paper" : slot ? `Your ${slot}` : "Elective you haven't picked";
     const openPaper = (next) => { location.hash = subjectHref(next.id).slice(1); };
     $("subjectPanel").replaceChildren(el("div", { class: "subject-panel", style: tint(s) },
       el("div", { class: "subject-top" },
         ring(p.ratio, `${p.count} of ${p.total} units done`),
-        el("div", {}, el("h2", {}, s.name), el("p", {}, [s.code, `Semester ${s.semester}`, paper].filter(Boolean).join(", "))),
+        el("div", {}, el("h2", {}, s.name), el("p", {}, [s.code, semesters.length > 1 && `Semester ${s.semester}`, paper].filter(Boolean).join(", "))),
         el("div", { class: "actions" },
           slot && el("button", { type: "button", class: "btn", "data-fk": "change", onclick: () => App.openPicker(s.semester, slot, openPaper) }, `Change ${slot}`),
           !s.core && !slot && free && el("button", { type: "button", class: "btn", "data-fk": "take", onclick: (e) => {
@@ -93,41 +110,66 @@
             App.render();
             toast(`${s.name} is now your ${free}`);
           } }, `Make this my ${free}`),
-          el("button", { type: "button", class: "btn", onclick: () => openViewer(s.name, s.drive) }, "Browse folder"),
+          el("button", { type: "button", class: "btn", "data-fk": "add-res", onclick: () => openResourceForm({ subject: s }) }, icon("plus"), "Add resource"),
+          !s.mine && el("button", { type: "button", class: "btn", onclick: () => openViewer(s.name, s.drive) }, "Browse folder"),
           el("button", { type: "button", class: "btn", onclick: () => App.share(`${s.name} on ${SITE.name}`, location.href) }, icon("share"), "Share"),
           el("a", { class: "btn", href: "#library" }, "Show all"))),
-      el("p", { class: "units-title" }, `Syllabus: ${p.count} of ${p.total} units done. Tap a unit when you finish it.`),
+      el("p", { class: "units-title" }, s.mine
+        ? (p.total ? `Topics: ${p.count} of ${p.total} done. Tap a topic when you finish it.` : "Add the topics you want to cover. Tap one when you finish it.")
+        : `Syllabus: ${p.count} of ${p.total} units done. Tap a unit when you finish it.`),
       el("div", { class: "units" }, s.units.map((unit) => {
         const done = p.done.includes(unit);
-        return el("button", { type: "button", class: "unit", "aria-pressed": String(done), "data-fk": `unit:${unit}`,
+        const chip = el("button", { type: "button", class: "unit", "aria-pressed": String(done), "data-fk": `unit:${unit}`,
           onclick: (e) => {
             const spot = e.currentTarget.getBoundingClientRect();
             const added = App.toggleUnit(s, unit);
             App.render();
             if (added) App.celebrate({ getBoundingClientRect: () => spot });
-            if (added && App.progressOf(s).ratio === 1) toast(`${s.name} syllabus complete`);
+            if (added && App.progressOf(s).ratio === 1) toast(`${s.name} ${s.mine ? "topics" : "syllabus"} complete`);
           } }, el("span", { class: "tick" }, icon("check")), unit);
-      }))));
+        return s.mine ? el("span", { class: "unit-wrap" }, chip,
+          el("button", { type: "button", class: "unit-x", "aria-label": `Remove topic ${unit}`, "data-fk": `unit-x:${unit}`,
+            onclick: () => { App.removeUnit(s.id, unit); App.render(); } }, icon("close"))) : chip;
+      }), s.mine && el("form", { class: "unit-add", onsubmit: (e) => {
+        e.preventDefault();
+        const input = e.currentTarget.elements.topic;
+        if (!input.value.trim()) return input.focus();
+        if (!App.addUnit(s.id, input.value)) return toast(App.progressOf(s).total >= App.LIMITS.units ? "That is the most topics a paper can have." : "That topic is already there.");
+        App.render();
+        document.querySelector('[data-fk="unit-new"]')?.focus();
+      } }, el("input", { name: "topic", maxlength: "60", placeholder: "Add a topic", "aria-label": "New topic", autocomplete: "off", "data-fk": "unit-new", enterkeyhint: "done" }),
+        el("button", { class: "btn", "aria-label": "Add topic" }, icon("plus"))))));
   }
 
   function fileRow(item, showSubject) {
     const { drive, title } = item;
     const saved = App.isSaved(item);
+    const note = !!item.note || (item.mine && !item.link);
+    const opens = !note && drive && !drive.preview;
+    const verb = opens ? "Open" : "Preview";
     return el("li", { class: "row", style: tint(item.subject) },
       el("span", { class: "badge", "aria-hidden": "true" }, item.badge),
       el("div", { class: "row-text" }, el("p", { class: "row-title" }, title),
-        el("p", { class: "row-meta" }, showSubject ? `${item.type} in ${item.subject.name}` : item.type)),
+        el("p", { class: "row-meta" }, showSubject ? `${item.type} in ${item.subject.name}` : item.type, item.mine && el("span", { class: "tag" }, "Mine")),
+        item.mine && el("p", { class: "row-tools" },
+          el("button", { type: "button", class: "link-btn", "data-fk": `edit:${item.key}`, "aria-label": `Edit ${title}`, onclick: () => openResourceForm({ item }) }, "Edit"),
+          el("button", { type: "button", class: "link-btn danger", "data-fk": `del:${item.key}`, "aria-label": `Delete ${title}`, onclick: () => {
+            if (!window.confirm(`Delete "${title}"?`)) return;
+            App.deleteResource(item.id);
+            App.render();
+            toast("Deleted");
+          } }, "Delete"))),
       el("div", { class: "row-actions" },
-        el("button", { type: "button", class: "btn btn-solid", "aria-label": `Preview ${title}`, "data-fk": `view:${item.key}`,
-          onclick: () => openFile(item) }, icon("eye"), "Preview"),
+        el("button", { type: "button", class: "btn btn-solid", "aria-label": `${verb} ${title}`, "data-fk": `view:${item.key}`,
+          onclick: () => openFile(item) }, icon(opens ? "share" : "eye"), verb),
         el("button", { type: "button", class: "icon-btn star", "aria-pressed": String(saved), title: saved ? "Remove from saved" : "Save",
           "aria-label": `Save ${title}`, "data-fk": `star:${item.key}`,
           onclick: () => { toast(App.toggleSaved(item) ? "Saved" : "Removed from saved"); App.render(); } }, icon("star")),
         drive?.download
           ? el("a", { class: "icon-btn", href: drive.download, target: "_blank", rel: "noopener", title: "Download",
               "aria-label": `Download ${title}`, onclick: () => App.addRecent(item) }, icon("download"))
-          : !drive && el("button", { type: "button", class: "icon-btn", title: "Download", "aria-label": `Download ${title}`, onclick: missing }, icon("download")),
-        el("button", { type: "button", class: "icon-btn", title: "Share", "aria-label": `Share ${title}`,
+          : !drive && !note && el("button", { type: "button", class: "icon-btn", title: "Download", "aria-label": `Download ${title}`, onclick: missing }, icon("download")),
+        !note && el("button", { type: "button", class: "icon-btn", title: "Share", "aria-label": `Share ${title}`,
           onclick: () => (drive ? App.share(title, drive.open) : missing()) }, icon("share"))));
   }
 
@@ -174,8 +216,10 @@
         return list.replaceChildren(empty("Nothing saved yet", "Tap the star on a file to keep it here.", "Show all files", clearFilters));
       }
       if (unfiltered) {
-        return list.replaceChildren(empty("No files listed here yet",
-          s ? "Files for this subject will appear here once they are added." : "Open one of your papers to see its folder."));
+        return list.replaceChildren(s
+          ? empty("Nothing here yet", s.mine ? "Add links, videos and notes you want to study from for this paper."
+            : "Official files will appear here once they are added. You can add your own links and notes too.", "Add a resource", () => openResourceForm({ subject: s }))
+          : empty("No files yet", "Open one of your papers, or add the first link or note you want to study from.", "Add a resource", () => openResourceForm()));
       }
       return list.replaceChildren(empty("No matching files", "Try a shorter search or remove the filters.", "Clear filters", clearFilters));
     }
@@ -187,7 +231,84 @@
       el("ul", { class: "rows" }, files.map((f) => fileRow(f, false))))));
   }
 
-  App.views.library = () => { renderFilters(); renderSubjectPanel(); renderList(); };
+  /* ---------- Add your own resources: links, videos and notes ---------- */
+  const resDlg = $("resDlg");
+  const resForm = $("resForm");
+  let resKind = "link";
+
+  function setKind(kind) {
+    resKind = kind;
+    $("resKind").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
+    $("resLinkBox").hidden = kind !== "link";
+    $("resNoteBox").hidden = kind !== "note";
+  }
+  $("resKind").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setKind(b.dataset.kind); });
+
+  // item: edit this one. subject: add to this paper.
+  function openResourceForm({ item, subject } = {}) {
+    const papers = App.mySubjects();
+    if (item && !papers.includes(item.subject)) papers.push(item.subject);
+    if (!papers.length) return toast("Choose a paper first, then add your resources.");
+    const f = resForm.elements;
+    resForm.reset();
+    $("resError").textContent = "";
+    $("resTitle").textContent = item ? "Edit resource" : "Add a resource";
+    $("resKind").hidden = !!item;
+    setKind(item ? (item.note || !item.link ? "note" : "link") : "link");
+    $("resSubject").replaceChildren(...papers.map((s) => new Option(s.name, s.id)));
+    f.id.value = item?.id || "";
+    f.subject.value = (item?.subject || subject || byId.get(state.subject) || papers[0]).id;
+    f.title.value = item?.title || "";
+    f.link.value = item?.link || "";
+    f.note.value = item?.note || "";
+    f.type.value = item?.type || "";
+    const types = new Set(["Notes", "Videos", "Practice questions", "Question papers", "Summary", "Formulas", ...App.items.filter((x) => App.isMine(x.subject)).map((x) => x.type)]);
+    $("resTypes").replaceChildren(...[...types].sort().map((t) => el("option", { value: t })));
+    resDlg.showModal();
+    (item ? f.title : resKind === "link" ? f.link : f.title).focus();
+  }
+
+  resForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = resForm.elements;
+    const error = (text, field) => { $("resError").textContent = text; field.focus(); };
+    let link = f.link.value.trim();
+    let title = f.title.value.trim();
+    const note = f.note.value.trim();
+    const entry = { id: f.id.value || undefined, subject: f.subject.value, type: f.type.value.trim() };
+    if (resKind === "link") {
+      if (!link) return error("Paste a link first.", f.link);
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(link)) link = `https://${link}`;
+      const drive = App.parseDrive(link);
+      if (!drive) return error("That doesn't look like a web link. It should start with https://", f.link);
+      title ||= drive.kind === "video" ? "Video" : new URL(link).hostname.replace(/^www\./, "");
+      entry.type ||= drive.kind === "video" ? "Videos" : "";
+      Object.assign(entry, { link, title });
+    } else {
+      if (!note) return error("Write something in your note first.", f.note);
+      Object.assign(entry, { note, title: title || note.split("\n")[0].slice(0, 60) });
+    }
+    const saved = App.saveResource(entry);
+    if (!saved.ok && saved.why === "full") return error(`You can keep up to ${App.LIMITS.resources} resources. Delete a few first.`, f.title);
+    if (!saved.ok) toast("Your browser could not save this. Check that saving is allowed.");
+    resDlg.close();
+    // Show it straight away: its paper, with no filters hiding it
+    state.type = "all";
+    state.query = $("search").value = "";
+    const where = subjectHref(entry.subject).slice(1);
+    toast(entry.id ? "Saved" : `Added to ${byId.get(entry.subject).name}`);
+    if (location.hash.slice(1) === where) App.render();
+    else location.hash = where;
+  });
+  $("resClose").addEventListener("click", () => resDlg.close());
+  $("resCancel").addEventListener("click", () => resDlg.close());
+  resDlg.addEventListener("click", (e) => { if (e.target === resDlg) resDlg.close(); });
+  $("addResource").addEventListener("click", () => openResourceForm());
+
+  App.views.library = () => {
+    $("libraryCourse").textContent = App.course.name;
+    renderFilters(); renderSubjectPanel(); renderList();
+  };
   App.library = {
     openFile,
     reset() { Object.assign(state, { semester: null, type: "all" }); },
