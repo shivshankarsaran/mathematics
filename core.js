@@ -35,9 +35,17 @@ const App = (() => {
     skip: '<path d="m6 5.5 9 6.5-9 6.5ZM18 5v14"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
-    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>'
+    moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
+    bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.500 7.500 2.500 7.500h-17S6 15 6 9ZM10 20a2.200 2.200 0 0 0 4 0"/>',
+    attendance: '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V3h6v1M9 13.500l2.200 2.200 4.300-4.400"/>',
+    edit: '<path d="m4 20 1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19ZM14.500 6.500l3 3"/>',
+    calendar: '<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M8 3v4m8-4v4M3.500 10h17"/>',
+    left: '<path d="m14.500 6-6 6 6 6"/>',
+    right: '<path d="m9.500 6 6 6-6 6"/>'
   };
 
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const $ = (id) => document.getElementById(id);
   const icon = (name) => {
     const holder = document.createElement("span");
@@ -125,6 +133,11 @@ const App = (() => {
   const niceDate = (iso, options = { day: "numeric", month: "short" }) =>
     parseDate(iso)?.toLocaleDateString("en-IN", options) ?? iso;
   const inDays = (n) => n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
+  // "HH:MM" to minutes after midnight, and back to "10:30 am"
+  const minutes = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
+  const clock = (t) => { const m = minutes(t); return `${(Math.floor(m / 60) % 12) || 12}:${pad(m % 60)} ${m < 720 ? "am" : "pm"}`; };
+  const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  const isDay = (k) => { const d = parseDate(k); return !!d && dateKey(d) === k; }; // a real calendar date like 2026-12-04
 
   /* ---------- Google Drive links ---------- */
   function parseDrive(link) {
@@ -312,6 +325,11 @@ const App = (() => {
       .map((subject) => ({ sem, label: subject.mine ? "Paper" : "Core", subject })),
     ...(electivesOn ? electiveSlots.map((slot) => ({ sem, slot, label: slot, subject: chosen(sem, slot) })) : [])
   ];
+  // Papers a student follows in one exam: core papers and the electives they picked
+  const papersOfExam = (id) => {
+    const picked = new Set(Object.values(profile()?.electives || {}).flatMap((boxes) => Object.values(boxes || {})));
+    return subjects.filter((s) => s.course === id && (s.core || picked.has(s.id)));
+  };
   const mySubjects = () => [semester(), ...semesters.filter((s) => s !== semester())]
     .flatMap((sem) => papers(sem).map((p) => p.subject).filter(Boolean));
   const isMine = (s) => !!s && s.course === active && (s.core || s.slots.some((slot) => chosen(s.semester, slot) === s));
@@ -351,7 +369,7 @@ const App = (() => {
     profile: (v) => isObject(v) && isText(v.name) && isObject(v.electives) && Object.values(v.electives).every(isObject) &&
       (v.course === undefined || isText(v.course)) && (v.courses === undefined || textList(v.courses)) && (v.sems === undefined || isObject(v.sems)),
     progress: (v) => isObject(v) && Object.values(v).every(textList),
-    tasks: (v) => Array.isArray(v) && v.every((t) => isObject(t) && isText(t.id) && isText(t.text) && isText(t.due ?? "")),
+    tasks: (v) => Array.isArray(v) && v.every((t) => isObject(t) && isText(t.id) && isText(t.text) && isText(t.due ?? "") && isText(t.start ?? "") && isText(t.end ?? "")),
     exams: (v) => Array.isArray(v) && v.every((e) => isObject(e) && isText(e.id) && isText(e.title) && isText(e.date)),
     saved: textList,
     recent: textList,
@@ -363,6 +381,8 @@ const App = (() => {
       isText(r.type ?? "") && isText(r.link ?? "") && isText(r.note ?? "")),
     room: (v) => isObject(v) // focus room scene and sound choices, checked again when read
   };
+  // Other files add what they save here, so it is included in backups and checked on restore
+  const registerStore = (key, check) => { SHAPES[key] = check; };
   const backup = () => ({ app: "msc-shelf", version: 1, savedAt: new Date().toISOString(),
     data: Object.fromEntries(Object.keys(SHAPES).map((k) => [k, store.get(k, null)]).filter(([, v]) => v !== null)) });
   function restore(text) {
@@ -610,8 +630,9 @@ const App = (() => {
   rebuild();
 
   return { $, el, icon, store, storageWorks, askToKeepData, device, dateKey, parseDate, daysUntil, niceDate, inDays, pad, parseDrive,
+    DAYS, FULL_DAYS, minutes, clock, isTime, isDay, registerStore, isText, isObject, textList,
     subjects, byId, semesters, tint, shade, electiveSlots, get hasElectives() { return electivesOn; }, profile, saveProfile, semester, setSemester,
-    termLabel, optionsFor, chosen, withElective, setElective, papers, mySubjects, isMine, classes, backup, restore, erase,
+    termLabel, papersOfExam, optionsFor, chosen, withElective, setElective, papers, mySubjects, isMine, classes, backup, restore, erase,
     get notices() { return noticesNow(); }, get items() { return items; }, setDriveFiles, progressOf, toggleUnit, isSaved, toggleSaved,
     addRecent, recentItems, allExams, toast, celebrate, share, calm, views: {},
     // exams (courses)

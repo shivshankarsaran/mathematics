@@ -2,9 +2,9 @@
    the saved copy is used only when the internet is slow or missing. */
 // The cache name includes the site's address, so other GitHub Pages sites on your account are left alone
 const PREFIX = `msc-shelf:${self.registration.scope}:`;
-const CACHE = `${PREFIX}v6`;
+const CACHE = `${PREFIX}v7`;
 const CORE = [
-  "./", "index.html", "style.css", "data.js", "core.js", "library.js", "companion.js", "exams.js", "profile.js", "app.js", "counter.js", "pwa.js",
+  "./", "index.html", "style.css", "data.js", "core.js", "library.js", "companion.js", "exams.js", "notify.js", "attendance.js", "profile.js", "app.js", "counter.js", "pwa.js",
   "room.css", "scenes.js", "soundlab.js", "room.js",
   "scenes/tokyo.jpg", "scenes/nyc.jpg", "scenes/autumn.jpg", "scenes/garden.jpg", "scenes/winter.jpg",
   "scenes/fire.jpg", "scenes/ocean.jpg", "scenes/aurora.jpg", "scenes/space.jpg",
@@ -73,4 +73,20 @@ self.addEventListener("fetch", (event) => {
   if (request.url.startsWith(self.registration.scope)) event.respondWith(networkFirst(request));
   else if (/^fonts\.(googleapis|gstatic)\.com$/.test(new URL(request.url).hostname)) event.respondWith(fonts(request));
   // Google Drive requests go straight to the internet
+});
+
+// Tapping a reminder brings the app to the front
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || "./#planner", self.registration.scope).href;
+  event.waitUntil((async () => {
+    const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const mine = open.find((c) => c.url.startsWith(self.registration.scope));
+    if (mine) {
+      await mine.focus();
+      if ("navigate" in mine) await mine.navigate(target).catch(() => {});
+    } else {
+      await self.clients.openWindow(target);
+    }
+  })());
 });

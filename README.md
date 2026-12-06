@@ -15,6 +15,8 @@ links, YouTube videos and notes**. Everything a student adds stays on their devi
 - **Home:** greeting, today's classes, exam countdown, a bookshelf of their papers, recent files, progress, notices
 - **Library:** their papers only, with search, filters, saved files, preview, download, share and a syllabus checklist
 - **Planner:** to-do list, own exam dates, and a weekly timetable. Students can **add their own entries** (study hours, tuition, gym) beside the class timetable, repeat them on several days, edit and remove them
+- **Reminders:** give a to-do a date and a start and/or end time and the app reminds the student about 1 hour before it starts and 1 hour before it ends (they can pick 15 min, 30 min, 1 hour or 2 hours). Optional reminders for classes too
+- **Attendance:** one tab for every paper in every exam. Set the weekly schedule once, mark each class Present, Absent or Cancelled, change a single day (add or remove classes, or call it a holiday), and read the report: overall and per subject, a required percentage, how many classes can still be missed or must be attended, a month calendar and a CSV download
 - **Focus room:** full-screen study timer with nine scenes (five real rain, city and snow videos), real recorded sounds you can mix, thunder with lightning, plus daily minutes, streak and a 7 day chart
 - **Footer:** a total visitors counter
 - **Profile:** change name, semester or electives; manage "My exams"; save and restore a backup
@@ -162,8 +164,8 @@ Without a key, a paper with only a folder link shows that folder, but search can
 
 ## 3. Where students' data is kept
 
-The profile, exams and papers they made, their own links and notes, electives, syllabus ticks, tasks, exam dates, their
-own timetable entries, saved and recent files, study time and theme are saved **in the browser on that device**.
+The profile, exams and papers they made, their own links and notes, electives, syllabus ticks, tasks (with times), reminder
+settings, attendance schedule and marks, exam dates, their own timetable entries, saved and recent files, study time and theme are saved **in the browser on that device**.
 Their own resources are never uploaded, so you cannot see them and other students cannot either.
 A student can share an exam they made (with its links and notes) from **Profile > My exams > Edit papers > Share file**.
 Browsers keep about 5 MB per site, which is thousands of links and many pages of notes. Files themselves can't be added, only links:
@@ -198,6 +200,30 @@ would share the same saved data. Separate them in `core.js` before doing that.
 
 "Not now" hides the banner for 7 days. The install button in the top bar stays available.
 
+
+---
+
+## Reminders and attendance
+
+**How reminders work.** A website has no server to wake a phone, so the app checks the clock itself every 15 seconds.
+It shows a card inside the app and, if the student allowed notifications and the app is in another tab or app, a system
+notification too. What this means in practice:
+
+| Situation | Result |
+|---|---|
+| App open, or open in the background | Reminders arrive on time |
+| App was closed and is opened later | Reminders that were missed, for events not over yet, show once on opening |
+| App fully closed or phone off | Nothing can arrive. The Planner has **Add to-dos to my calendar**, which saves a `.ics` file. Calendar apps remind on their own. Apple Calendar and Outlook use the built-in alarms. Google Calendar may ignore them and use its own default |
+| iPhone / iPad | Add the app to the Home Screen first (iOS 16.4 or newer) before notifications can be allowed |
+| A to-do that lasts less than the reminder time | Only the start reminder is sent. An end reminder would arrive before it begins |
+| Saving a to-do when its reminder time has already passed | No instant alert. The next reminder still comes |
+
+**Attendance.** Everything is stored on the device. The weekly schedule has one entry per class per weekday. A day that
+differs gets its own list (or is marked a holiday) without touching the weekly schedule. Cancelled classes and holidays
+are not counted. Changing the weekly schedule never changes days that were already marked. The student's class timetable
+(and their own timetable entries) can be imported into the schedule with one tap. Schedule, marks and the required
+percentage are included in **Profile > Save backup**.
+
 ---
 
 ## Changing the app name or icon
@@ -218,6 +244,8 @@ would share the same saved data. Separate them in `core.js` before doing that.
 | counter.js | Total visitors counter |
 | CREDITS.md | Who made the videos and sounds |
 | exams.js | Switching exams, making and editing a student's own exam |
+| notify.js | To-do reminders, system notifications, calendar file |
+| attendance.js | Weekly schedule, marking, one-day changes, report |
 | core.js, library.js, companion.js, profile.js, app.js | How the app works |
 | pwa.js, sw.js, manifest.webmanifest, icons/ | Install and offline support |
 

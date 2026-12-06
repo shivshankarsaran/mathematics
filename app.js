@@ -2,7 +2,7 @@
 "use strict";
 (() => {
   const { $, icon, byId } = App;
-  const VIEWS = ["home", "library", "planner", "focus", "profile"];
+  const VIEWS = ["home", "library", "planner", "attendance", "focus", "profile"];
   let view = null;
 
   function route() {

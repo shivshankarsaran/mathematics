@@ -34,6 +34,7 @@
         <a href="#home" data-tab="home"><span data-icon="home"></span><span>Home</span></a>
         <a href="#library" data-tab="library"><span data-icon="library"></span><span>Library</span></a>
         <a href="#planner" data-tab="planner"><span data-icon="planner"></span><span>Planner</span></a>
+        <a href="#attendance" data-tab="attendance"><span data-icon="attendance"></span><span>Attendance</span></a>
         <a href="#focus" data-tab="focus"><span data-icon="focus"></span><span>Focus</span><i class="live" id="liveDot" hidden></i></a>
         <a href="#profile" data-tab="profile"><span data-icon="user"></span><span>Profile</span></a>
       </nav>
@@ -129,15 +130,28 @@
         <!-- Planner -->
         <section class="view" data-view="planner" aria-labelledby="hPlanner" hidden>
           <header class="view-head"><h1 id="hPlanner">Planner</h1><p>Your tasks and dates are saved on this device only.</p></header>
+          <section class="block remind" aria-labelledby="hRemind">
+            <div class="block-head"><h2 id="hRemind">Reminders</h2></div>
+            <div id="remindBody"></div>
+          </section>
           <div class="planner-grid">
             <section class="block" aria-labelledby="hTasks">
               <div class="block-head"><h2 id="hTasks">To do</h2><button type="button" class="link-btn" id="clearDone" hidden>Remove finished</button></div>
               <form class="form" id="taskForm">
+                <input type="hidden" name="id">
                 <input name="text" required maxlength="140" placeholder="e.g. Finish assignment 2" aria-label="Task">
                 <div class="form-row">
                   <select name="subject" aria-label="Subject (optional)" data-subjects></select>
-                  <input type="date" name="due" aria-label="Due date (optional)">
-                  <button class="btn btn-solid"><span data-icon="plus"></span>Add task</button>
+                  <input type="date" name="due" aria-label="Date (optional)">
+                </div>
+                <div class="form-row time-row">
+                  <label>From (optional) <input type="time" name="start"></label>
+                  <label>To (optional) <input type="time" name="end"></label>
+                </div>
+                <p class="note" id="taskHint"></p>
+                <div class="form-row">
+                  <button class="btn btn-solid" id="taskSave"><span data-icon="plus"></span><span>Add task</span></button>
+                  <button type="button" class="btn btn-quiet" id="taskCancel" hidden>Cancel</button>
                 </div>
               </form>
               <div id="tasks"></div>
@@ -187,6 +201,17 @@
             <div class="week" id="week"></div>
             <p class="note" id="weekNote"></p>
           </section>
+        </section>
+
+        <!-- Attendance -->
+        <section class="view" data-view="attendance" aria-labelledby="hAttend" hidden>
+          <header class="view-head"><div><h1 id="hAttend">Attendance</h1><p>Set your weekly schedule, mark each class, and see where you stand. Saved on this device only.</p></div></header>
+          <div class="segmented att-tabs" id="attTabs" role="group" aria-label="Attendance sections">
+            <button type="button" data-sec="mark" aria-pressed="true">Mark</button>
+            <button type="button" data-sec="report" aria-pressed="false">Report</button>
+            <button type="button" data-sec="schedule" aria-pressed="false">Schedule</button>
+          </div>
+          <div id="attBody"></div>
         </section>
 
         <!-- Focus -->
@@ -321,6 +346,49 @@
       </footer>
     </form>
   </dialog>
+
+  <dialog class="small-dialog wide-dialog" id="periodDlg" aria-labelledby="periodTitle">
+    <form id="periodForm" novalidate>
+      <div class="dlg-head"><h2 id="periodTitle">Add a class</h2><button type="button" class="icon-btn small" id="periodClose" aria-label="Close"><span data-icon="close"></span></button></div>
+      <label class="field">Subject <select name="subject" id="periodSubject"></select></label>
+      <label class="field" id="periodNameBox" hidden>Name <input name="title" maxlength="60" placeholder="e.g. Lab, Seminar, Tutorial" autocomplete="off"></label>
+      <div class="form-row time-row">
+        <label>From <input type="time" name="start" required></label>
+        <label>To (optional) <input type="time" name="end"></label>
+      </div>
+      <label class="field">Place (optional) <input name="room" maxlength="40" placeholder="e.g. Room 12" autocomplete="off"></label>
+      <fieldset class="days-pick" id="periodDays">
+        <legend>Repeat every</legend>
+        <label><input type="checkbox" name="days" value="Mon"><span>Mon</span></label>
+        <label><input type="checkbox" name="days" value="Tue"><span>Tue</span></label>
+        <label><input type="checkbox" name="days" value="Wed"><span>Wed</span></label>
+        <label><input type="checkbox" name="days" value="Thu"><span>Thu</span></label>
+        <label><input type="checkbox" name="days" value="Fri"><span>Fri</span></label>
+        <label><input type="checkbox" name="days" value="Sat"><span>Sat</span></label>
+        <label><input type="checkbox" name="days" value="Sun"><span>Sun</span></label>
+      </fieldset>
+      <p class="error" id="periodError" role="alert"></p>
+      <div class="form-row dlg-foot">
+        <button type="button" class="btn btn-quiet" id="periodCancel">Cancel</button>
+        <button class="btn btn-solid"><span data-icon="check"></span>Save class</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="small-dialog wide-dialog" id="dayDlg" aria-labelledby="dayTitle">
+    <div class="dlg-head"><h2 id="dayTitle">Edit this day</h2><button type="button" class="icon-btn small" id="dayClose" aria-label="Close"><span data-icon="close"></span></button></div>
+    <p class="dlg-note">Changes here are only for this date. Your weekly schedule stays the same.</p>
+    <label class="check"><input type="checkbox" id="dayOff"><span>No classes this day (holiday)</span></label>
+    <div id="dayList"></div>
+    <button type="button" class="btn btn-quiet" id="dayAdd"><span data-icon="plus"></span>Add a class</button>
+    <p class="error" id="dayError" role="alert"></p>
+    <div class="form-row dlg-foot">
+      <button type="button" class="btn btn-quiet" id="dayReset" hidden>Back to weekly schedule</button>
+      <button type="button" class="btn btn-solid" id="daySave"><span data-icon="check"></span>Save this day</button>
+    </div>
+  </dialog>
+
+  <div class="tray" id="tray" role="status" aria-live="polite"></div>
 
   <dialog class="small-dialog wide-dialog" id="examDlg" aria-labelledby="examTitle">
     <div class="dlg-head"><h2 id="examTitle">Your exams</h2><button type="button" class="icon-btn small" id="examClose" aria-label="Close"><span data-icon="close"></span></button></div>
@@ -476,6 +544,8 @@
   <script src="library.js"></script>
   <script src="companion.js"></script>
   <script src="exams.js"></script>
+  <script src="notify.js"></script>
+  <script src="attendance.js"></script>
   <script src="profile.js"></script>
   <script src="scenes.js"></script>
   <script src="soundlab.js"></script>

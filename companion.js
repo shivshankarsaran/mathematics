@@ -2,10 +2,7 @@
 "use strict";
 (() => {
   const { $, el, icon, store, subjects, byId, semesters, tint, dateKey, daysUntil, niceDate, inDays, pad, toast } = App;
-  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const minutes = (t) => { const [h, m] = String(t).split(":").map(Number); return h * 60 + (m || 0); };
-  const clock = (t) => { const m = minutes(t); return `${(Math.floor(m / 60) % 12) || 12}:${pad(m % 60)} ${m < 720 ? "am" : "pm"}`; };
+  const { DAYS, FULL_DAYS, minutes, clock } = App;
   // Your own entries (kept on this device) sit beside the classes your teacher listed
   const validSlot = (x) => x && typeof x === "object" && DAYS.includes(x.day) && /^\d\d:\d\d$/.test(x.time) && typeof x.title === "string" && typeof x.id === "string";
   const myTable = () => { const raw = store.get("mytable", []); return Array.isArray(raw) ? raw.filter(validSlot) : []; };
@@ -210,13 +207,16 @@
   const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
   function renderTasks() {
-    const tasks = store.get("tasks", []).sort((a, b) => a.done - b.done || (a.due || "9999").localeCompare(b.due || "9999"));
+    const tasks = store.get("tasks", []).sort((a, b) => a.done - b.done || (a.due || "9999").localeCompare(b.due || "9999") ||
+      (a.start || a.end || "99:99").localeCompare(b.start || b.end || "99:99"));
     $("clearDone").hidden = !tasks.some((t) => t.done);
     if (!tasks.length) return $("tasks").replaceChildren(hint("Nothing to do yet. Add your first task."));
     $("tasks").replaceChildren(el("ul", { class: "task-list" }, tasks.map((t) => {
       const s = byId.get(t.subject);
       const days = t.due ? daysUntil(t.due) : null;
       const due = days === null ? "" : days < 0 ? `Overdue since ${niceDate(t.due)}` : `Due ${days < 2 ? inDays(days) : niceDate(t.due)}`;
+      const when = t.start && t.end ? `${clock(t.start)} to ${clock(t.end)}` : t.start ? `Starts ${clock(t.start)}` : t.end ? `Ends ${clock(t.end)}` : "";
+      const bell = (t.start || t.end) && !t.done;
       return el("li", { class: `task${t.done ? " done" : ""}${days !== null && days < 0 && !t.done ? " late" : ""}`, style: tint(s) },
         el("label", {},
           el("input", { type: "checkbox", checked: t.done, "data-fk": `task:${t.id}`, onchange: (e) => {
@@ -226,7 +226,9 @@
             App.render();
             if (checked) App.celebrate({ getBoundingClientRect: () => spot });
           } }),
-          el("span", {}, el("b", {}, t.text), (s || due) && el("small", {}, s && el("i", {}, s.name), due && el("span", {}, due)))),
+          el("span", {}, el("b", {}, t.text), (s || due || when) && el("small", {}, s && el("i", {}, s.name), due && el("span", {}, due),
+            when && el("span", { class: "when" }, bell && icon("bell"), when)))),
+        el("button", { type: "button", class: "icon-btn small", "aria-label": `Edit ${t.text}`, "data-fk": `task-edit:${t.id}`, onclick: () => openTaskForm(t) }, icon("edit")),
         el("button", { type: "button", class: "icon-btn small", "aria-label": `Delete ${t.text}`,
           onclick: () => { store.set("tasks", store.get("tasks", []).filter((x) => x.id !== t.id)); App.render(); } }, icon("trash")));
     })));
@@ -301,21 +303,46 @@
   });
 
   App.views.planner = () => {
-    renderTasks(); renderWeek();
+    renderTasks(); renderWeek(); taskHint(); App.paintReminders();
     const exams = App.allExams();
     $("plannerExams").replaceChildren(exams.length ? el("ul", { class: "tickets" }, exams.map((e) => examTicket(e, true)))
       : hint("No upcoming dates."));
   };
 
-  $("taskForm").addEventListener("submit", (e) => {
+  const taskForm = $("taskForm");
+  const taskHint = () => {
+    const { lead } = App.notify.settings();
+    $("taskHint").textContent = `Add a time and you get a reminder ${App.notify.leadName(lead)} before it starts and before it ends.`;
+  };
+  function openTaskForm(task) {
+    taskForm.reset();
+    taskForm.elements.id.value = task?.id || "";
+    taskForm.elements.text.value = task?.text || "";
+    taskForm.elements.subject.value = byId.has(task?.subject) ? task.subject : "";
+    taskForm.elements.due.value = task?.due || "";
+    taskForm.elements.start.value = task?.start || "";
+    taskForm.elements.end.value = task?.end || "";
+    $("taskSave").lastChild.textContent = task ? "Save task" : "Add task";
+    $("taskCancel").hidden = !task;
+    taskHint();
+    if (task) { taskForm.scrollIntoView({ block: "center", behavior: App.calm() ? "instant" : "smooth" }); taskForm.elements.text.focus(); }
+  }
+  $("taskCancel").addEventListener("click", () => openTaskForm());
+  taskForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    const data = new FormData(e.target);
-    const text = data.get("text").trim();
+    const f = taskForm.elements;
+    const text = f.text.value.trim();
     if (!text) return;
-    store.set("tasks", [...store.get("tasks", []), { id: newId(), text, subject: data.get("subject"), due: data.get("due"), done: false }]);
-    e.target.reset();
+    const start = f.start.value, end = f.end.value;
+    if (start && end && minutes(end) <= minutes(start)) return toast("The end time must come after the start time.");
+    const old = store.get("tasks", []).find((x) => x.id === f.id.value);
+    // A time needs a day, so a task with a time but no date is for today
+    const task = { id: old?.id || newId(), text, subject: f.subject.value, due: f.due.value || (start || end ? dateKey() : ""), start, end, done: old?.done || false };
+    store.set("tasks", old ? store.get("tasks", []).map((x) => (x.id === old.id ? task : x)) : [...store.get("tasks", []), task]);
+    App.notify.afterSave(task);
+    openTaskForm();
     App.render();
-    toast("Task added");
+    toast(old ? "Task saved" : (start || end) ? `Task added. Reminder set ${App.notify.leadName(App.notify.settings().lead)} before.` : "Task added");
   });
   $("clearDone").addEventListener("click", () => { store.set("tasks", store.get("tasks", []).filter((t) => !t.done)); App.render(); });
   $("examForm").addEventListener("submit", (e) => {
@@ -456,6 +483,7 @@
   $("focusSubject").addEventListener("change", (e) => change({ ...readTimer(), subject: e.target.value }));
   $("focusGoal").addEventListener("input", (e) => change({ ...readTimer(), goal: e.target.value }));
 
+  App.classesOn = classesOn;
   App.timer = timer;
   App.startTimerLoop = () => { paintTimer(); setInterval(paintTimer, 500); };
   App.buildScene = buildScene;
