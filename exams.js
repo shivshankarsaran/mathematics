@@ -18,9 +18,9 @@
   };
 
   // Saves a text file, or offers it to Files and chat apps on a phone
-  App.saveFile = async (name, text) => {
-    const file = new File([text], name, { type: "application/json" });
-    if (window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+  App.saveFile = async (name, text, type = "application/json", share = true) => {
+    const file = new File([text], name, { type });
+    if (share && window.matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
       catch (error) { if (error.name === "AbortError") return; }
     }
