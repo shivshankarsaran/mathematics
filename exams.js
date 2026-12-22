@@ -10,9 +10,17 @@
   const colour = (c) => tint(App.shade(App.allCourses().findIndex((x) => x.id === c.id) + 2));
 
   // After switching exams everything on screen belongs to another set of papers
+  // A shared link to a paper or file of the exam that is now open stays where it is
+  const linkedPaper = () => {
+    let hash = "";
+    try { hash = decodeURIComponent(location.hash.slice(1)); } catch { /* damaged link */ }
+    return hash.startsWith("subject=") ? hash.slice(8) : hash.startsWith("file=") ? hash.slice(5).split("/")[0] : null;
+  };
   App.courseChanged = () => {
-    if (location.hash.startsWith("#subject=")) history.replaceState(null, "", "#library");
-    App.library.setSubject(null);
+    const linked = linkedPaper();
+    const stay = !!linked && App.byId.get(linked)?.course === App.courseId;
+    if (linked && !stay) history.replaceState(null, "", "#library");
+    if (!stay) App.library.setSubject(null);
     App.library.reset();
     App.render();
   };
@@ -137,7 +145,6 @@
   };
   $("examClose").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
-  $("courseChip").addEventListener("click", App.openExams);
   $("addExam").addEventListener("click", App.openExams);
 
   /* ---------- Make or edit your own exam ---------- */

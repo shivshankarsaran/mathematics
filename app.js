@@ -5,23 +5,64 @@
   const VIEWS = ["home", "library", "planner", "attendance", "focus", "profile"];
   let view = null;
 
-  function route() {
-    const hash = decodeURIComponent(location.hash.slice(1));
-    if (hash === "main") return view || "home"; // "skip to content" link
+  const hashText = () => {
+    try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } // a damaged link
+  };
+
+  // A link to one paper or one file. Anyone can open it, with or without a profile.
+  function sharedTarget(hash = hashText()) {
     if (hash.startsWith("subject=")) {
-      const id = hash.slice(8);
-      const wanted = byId.get(id);
-      // A link to a paper of another exam opens that exam first
-      if (wanted && wanted.course !== App.courseId && App.profile() && App.setCourse(wanted.course)) {
-        App.library.reset();
-        App.toast(`Switched to ${App.course.name}`);
+      const subject = byId.get(hash.slice(8));
+      return subject ? { subject } : null;
+    }
+    if (hash.startsWith("file=")) {
+      const item = App.items.find((f) => f.key === hash.slice(5));
+      return item ? { subject: item.subject, item } : null;
+    }
+    return null;
+  }
+
+  function route() {
+    const hash = hashText();
+    if (hash === "main") return view || "home"; // "skip to content" link
+    if (hash.startsWith("subject=") || hash.startsWith("file=")) {
+      const target = sharedTarget(hash);
+      if (!target) {
+        if (hash.startsWith("file=")) App.toast("That link isn't available any more.");
+        App.library.setSubject(null);
+        return "library";
       }
-      App.library.setSubject(byId.has(id) ? id : null);
+      const { subject, item } = target;
+      // A link to a paper of another exam opens that exam first
+      if (subject.course !== App.courseId) {
+        if (!App.profile()) App.lookAt(subject.course); // just looking: nothing is added to anyone's exams
+        else if (App.setCourse(subject.course)) {
+          App.library.reset();
+          App.toast(`Switched to ${App.course.name}`);
+        }
+      }
+      if (!App.profile()) App.guestHash = location.hash;
+      App.library.setSubject(subject.id);
+      if (item) App.afterShow = () => App.library.openShared(App.items.find((f) => f.key === item.key) || item);
       return "library";
     }
     if (hash === "library") App.library.setSubject(null);
     return VIEWS.includes(hash) ? hash : "home";
   }
+
+  // Without a profile, a shared link can be read. Everything else asks for a profile first.
+  function gate() {
+    const guest = !App.profile();
+    const reading = guest && !!sharedTarget();
+    document.body.classList.toggle("is-guest", reading);
+    $("guestBar").hidden = !reading;
+    if (guest && !reading) App.openSetup();
+  }
+  App.backToShared = () => {
+    if (!App.guestHash) return gate();
+    if (location.hash !== App.guestHash) location.hash = App.guestHash.slice(1);
+    else { show(route()); gate(); }
+  };
 
   // Redraws the current page and keeps keyboard focus where it was
   App.render = () => {
@@ -48,6 +89,7 @@
     const changed = next !== view;
     const apply = () => {
       view = next;
+      document.body.dataset.page = view;
       document.querySelectorAll("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== view));
       document.querySelectorAll("[data-tab]").forEach((a) =>
         a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
@@ -64,32 +106,47 @@
     const next = route();
     const newSubject = next === "library" && view === "library" && location.hash.startsWith("#subject=");
     show(next);
+    gate();
     if (newSubject) $("subjectPanel").scrollIntoView({ block: "nearest" });
   });
 
   /* ---------- Theme ---------- */
-  const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
-  const isDark = () => (document.documentElement.dataset.theme || (systemDark.matches ? "dark" : "light")) === "dark";
+  // "Auto" (no saved choice) is dark from 7 pm to 6 am and light the rest of the day.
+  // Choosing Light or Dark yourself is remembered until you pick Auto again.
+  const saved = () => { try { const t = localStorage.getItem("shelf-theme"); return t === "light" || t === "dark" ? t : "auto"; } catch { return "auto"; } };
+  const byClock = () => { const h = new Date().getHours(); return h >= 19 || h < 6 ? "dark" : "light"; };
+  const isDark = () => document.documentElement.dataset.theme === "dark";
   function paintTheme() {
     document.querySelectorAll(".theme-icon").forEach((n) => n.replaceChildren(icon(isDark() ? "sun" : "moon")));
     document.querySelector('meta[name="theme-color"]').content = isDark() ? "#0d0e24" : "#eef0fc";
   }
-  document.querySelectorAll("[data-theme-toggle]").forEach((button) => button.addEventListener("click", () => {
-    const next = isDark() ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("shelf-theme", next); } catch { /* storage blocked */ }
+  function applyTheme() {
+    const wanted = saved() === "auto" ? byClock() : saved();
+    if (document.documentElement.dataset.theme !== wanted) document.documentElement.dataset.theme = wanted;
     paintTheme();
+  }
+  App.theme = {
+    mode: saved,
+    set(mode) {
+      try { mode === "auto" ? localStorage.removeItem("shelf-theme") : localStorage.setItem("shelf-theme", mode); } catch { /* storage blocked */ }
+      applyTheme();
+    }
+  };
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => button.addEventListener("click", () => {
+    App.theme.set(isDark() ? "light" : "dark");
+    App.toast(`${isDark() ? "Dark" : "Light"} theme on. Profile has an Auto setting for day and night.`);
+    if (view === "profile") App.render();
   }));
-  systemDark.addEventListener("change", paintTheme);
+  setInterval(applyTheme, 60000); // dusk and dawn arrive while the app is open
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) applyTheme(); });
 
   /* ---------- Fill in the fixed parts ---------- */
   document.querySelectorAll("[data-icon]").forEach((n) => n.replaceWith(icon(n.dataset.icon)));
   document.querySelectorAll("[data-site-name]").forEach((n) => (n.textContent = SITE.name));
-  $("footerBy").textContent = `Shared by ${SITE.sharedBy}, ${SITE.college}`;
+  $("footerBy").textContent = (typeof SITE.author === "string" && SITE.author.trim()) || "Shiv";
   const main = App.parseDrive(SITE.mainFolder);
   if (main) { $("mainFolder").href = main.open; $("mainFolder").hidden = false; }
 
-  $("findBtn").addEventListener("click", App.library.focusSearch);
   document.addEventListener("keydown", (e) => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
     if (e.key === "/" && !typing && !App.room.isOpen && !document.querySelector("dialog[open]")) {
@@ -120,13 +177,14 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) App.render(); });
   window.addEventListener("storage", () => { // changes made in another tab
     App.sync();
-    if (!App.profile()) return App.openSetup();
+    if (!App.profile()) return gate();
     if ($("setup").open) $("setup").close();
+    gate();
     App.render();
   });
 
   /* ---------- Start ---------- */
-  paintTheme();
+  applyTheme();
   online();
   App.buildScene();
   document.body.classList.add("first-load");
@@ -134,5 +192,7 @@
   setTimeout(() => document.body.classList.remove("first-load"), 1600);
   App.startTimerLoop();
   App.loadDrive();
-  App.openSetup(); // asks for a profile on the first visit
+  $("guestMake").addEventListener("click", () => App.openSetup());
+  window.addEventListener("shelf:ready", gate);
+  gate(); // asks for a profile on the first visit, unless the visitor came through a shared link
 })();

@@ -414,6 +414,7 @@
       room.style.setProperty("--short", `${window.innerWidth}px`);
     }
     $("roomFlip").hidden = !turned;
+    $("roomFlip2").hidden = !turned;
     if (renderer && !prefs().motion) renderer.draw();
   }
   function hint(text) {
@@ -426,6 +427,9 @@
     $("roomFull").hidden = !askFull;
     $("roomFull").setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
     $("roomFull").replaceChildren(icon(on ? "shrink" : "expand"));
+    $("roomFull2").hidden = !askFull;
+    $("roomFull2").setAttribute("aria-label", on ? "Exit full screen" : "Full screen");
+    $("roomFull2").replaceChildren(icon(on ? "shrink" : "expand"), el("span", {}, on ? "Window" : "Full"));
   }
   async function stayAwake() {
     try {
@@ -454,19 +458,34 @@
   });
 
   /* ---------- Controls that fade away ---------- */
+  // On a touch screen only one settings button shows. It fades after 2 seconds and comes back when the screen is touched.
+  // Tapping it opens the controls, which close again after 5 seconds without a touch.
+  const touchUI = () => !!window.matchMedia?.("(pointer: coarse)").matches;
   let idleTimer, tabbing = false; // someone moving around with the Tab key keeps the controls
+  function setMenu(open) {
+    room.classList.toggle("menu", open);
+    $("roomGear").setAttribute("aria-expanded", String(open));
+    $("roomGear").setAttribute("aria-label", open ? "Hide the controls" : "Settings");
+    $("roomGear").replaceChildren(icon(open ? "close" : "settings"));
+  }
+  function fade() {
+    room.classList.add("idle");
+    setMenu(false);
+  }
   function wakeHud() {
     room.classList.remove("idle");
     clearTimeout(idleTimer);
+    const touch = room.classList.contains("touch-ui");
+    const menu = room.classList.contains("menu");
     idleTimer = setTimeout(() => {
-      const needed = !App.timer.read().endsAt || panelOpen() || !$("roomDone").hidden || tabbing;
-      if (needed) wakeHud();
-      else room.classList.add("idle");
-    }, 4000);
+      if (panelOpen() || tabbing || (!touch && !App.timer.running)) return wakeHud();
+      if (touch && menu) { setMenu(false); idleTimer = setTimeout(fade, 2000); return; } // the controls close first, then the button
+      fade();
+    }, touch ? (menu ? 5000 : 2000) : 4000);
   }
   ["pointermove", "pointerdown", "focusin"].forEach((type) => room.addEventListener(type, wakeHud));
   ["pointerdown", "pointermove"].forEach((type) => room.addEventListener(type, () => (tabbing = false)));
-  // On a touch screen, the first tap on a faded screen only brings the controls back
+  // On a touch screen, the first tap on a faded screen only brings the button back
   let wakingTap = false;
   room.addEventListener("pointerdown", (e) => { wakingTap = e.pointerType !== "mouse" && room.classList.contains("idle"); }, true);
   room.addEventListener("keydown", () => { wakingTap = false; }, true);
@@ -474,56 +493,25 @@
   room.addEventListener("keydown", (e) => { if (e.key === "Tab") tabbing = true; });
 
   /* ---------- The timer face ---------- */
-  // Digits drawn for the room, so they look the same on every device, even offline
-  const GLYPHS = [
-    "M20 6H40Q54 6 54 20V80Q54 94 40 94H20Q6 94 6 80V20Q6 6 20 6Z",
-    "M15 22L34 6V94",
-    "M6 22Q6 6 22 6H39Q54 6 54 21V31Q54 41 45 47L17 66Q6 73 6 83V94H54",
-    "M7 14Q12 6 23 6H39Q54 6 54 21V36Q54 50 39 50H24M39 50Q54 50 54 64V79Q54 94 39 94H23Q12 94 7 86",
-    "M43 94V6L6 68H56",
-    "M51 6H10L8 48Q15 41 27 41H39Q54 41 54 56V79Q54 94 39 94H23Q12 94 7 86",
-    "M50 13Q45 6 35 6H23Q6 6 6 23V79Q6 94 21 94H39Q54 94 54 79V63Q54 48 39 48H21Q6 48 6 63",
-    "M6 6H54L22 94",
-    "M21 6H39Q52 6 52 19V35Q52 48 39 48H21Q8 48 8 35V19Q8 6 21 6ZM21 48H39Q54 48 54 62V80Q54 94 39 94H21Q6 94 6 80V62Q6 48 21 48Z",
-    "M10 87Q15 94 25 94H37Q54 94 54 77V21Q54 6 39 6H21Q6 6 6 21V37Q6 52 21 52H39Q54 52 54 37"
-  ];
-  function glyph(character) {
-    const span = el("span", { "aria-hidden": "true", class: character === ":" ? "colon" : "digit" });
-    span.innerHTML = character === ":"
-      ? '<svg viewBox="0 0 24 100"><path d="M12 33v.1M12 69v.1"/></svg>'
-      : `<svg viewBox="0 0 60 100"><path d="${GLYPHS[character]}"/></svg>`;
-    return span;
-  }
-  function paintDigits(text) {
-    const box = $("roomDigits");
-    const before = box.dataset.text || "";
-    if (before === text) return;
-    if (before.length !== text.length) box.replaceChildren(...[...text].map(glyph));
-    else [...text].forEach((c, i) => { if (before[i] !== c) box.children[i].replaceWith(glyph(c)); });
-    box.dataset.text = text;
-  }
+  const flip = App.flipClock($("roomDigits"));
 
   const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  function paint(t, left, text) {
+  const spoken = (secs) => {
+    const h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60;
+    return [h && count(h, "hour"), (h || m) && count(m, "minute"), count(s, "second")].filter(Boolean).join(" ");
+  };
+  function paint(t, secs, text) {
     if (!isOpen) return;
-    const total = App.timer.length(t), done = 1 - left / total, running = !!t.endsAt;
-    paintDigits(text);
-    $("roomDigits").setAttribute("aria-label", `${count(Math.floor(left / 60), "minute")} ${count(left % 60, "second")} left`);
-    $("roomArc").style.strokeDashoffset = String(100 - done * 100);
-    $("roomHead").style.transform = `rotate(${done * 360}deg)`;
-    room.dataset.mode = t.mode;
+    const running = !!t.startedAt;
+    flip.set(text);
+    $("roomDigits").setAttribute("aria-label", `${spoken(secs)} on the timer`);
     room.classList.toggle("running", running);
-
-    // during a break the ring swells and settles every five seconds, to breathe along with
-    const breath = t.mode === "break" && running ? (Math.floor((total - left) / 5) % 2 ? "out" : "in") : "";
-    if (breath) room.dataset.breath = breath; else delete room.dataset.breath;
-    const mode = t.mode === "break" ? (running ? `Breathe ${breath}` : "Break") : running ? "Focus" : left < total ? "Paused" : "Ready";
+    const mode = running ? "Studying" : secs > 0 ? "Paused" : "Ready";
     if ($("roomMode").textContent !== mode) $("roomMode").textContent = mode;
-    const subject = byId.get(t.subject)?.name || "";
-    $("roomSubject").textContent = t.mode === "break" ? "Rest your eyes" : subject;
-    $("roomGoal").textContent = t.mode === "break" ? "Stand up, stretch and drink some water." : t.goal || "";
+    $("roomSubject").textContent = byId.get(t.subject)?.name || "";
+    $("roomGoal").textContent = t.goal || "";
 
-    const label = running ? "Pause" : left < total ? "Resume" : t.mode === "focus" ? "Start" : "Start break";
+    const label = running ? "Pause" : secs > 0 ? "Resume" : "Start";
     const play = $("roomPlay");
     if (play.dataset.label !== label) {
       play.dataset.label = label;
@@ -532,10 +520,7 @@
     const now = new Date();
     $("roomClock").textContent = `${now.getHours() % 12 || 12}:${pad(now.getMinutes())} ${now.getHours() < 12 ? "am" : "pm"}`;
     const today = App.timer.today();
-    $("roomToday").textContent = today.sessions ? `${count(today.sessions, "round")}, ${count(today.min, "minute")} today` : "First round of the day";
-    const dots = Math.max(4, Math.min(12, today.sessions + 1));
-    if ($("roomDots").children.length !== dots) $("roomDots").replaceChildren(...Array.from({ length: dots }, () => el("i")));
-    [...$("roomDots").children].forEach((dot, i) => dot.classList.toggle("on", i < today.sessions));
+    $("roomToday").textContent = today >= 60 ? `${App.timer.lasting(today)} studied today` : "Nothing counted yet today";
   }
 
   /* ---------- The drawer: scenes and sound ---------- */
@@ -642,35 +627,6 @@
   }
   const togglePanel = (id) => showPanel($(id).hidden || !panelOpen() ? id : null);
 
-  /* ---------- End of a round ---------- */
-  function roundDone(finished) {
-    Sound.chime();
-    navigator.vibrate?.([200, 100, 200]);
-    if (!isOpen) return;
-    showPanel(null);
-    const focus = finished.mode === "focus";
-    const [minutes, rest] = App.timer.PRESETS[finished.preset];
-    const subject = byId.get(finished.subject)?.name;
-    $("doneTitle").textContent = focus ? "Round complete" : "Break over";
-    $("doneText").textContent = focus
-      ? `${minutes} minutes added${subject ? ` for ${subject}` : ""}. You have focused for ${count(App.timer.today().min, "minute")} today.`
-      : "Ready for the next round?";
-    $("doneNext").textContent = focus ? `Start ${rest} min break` : "Start next round";
-    $("doneOther").textContent = focus ? "Skip the break" : "Leave room";
-    $("roomDone").dataset.mode = finished.mode;
-    $("roomDone").hidden = false;
-    wakeHud();
-    $("doneNext").focus({ preventScroll: true });
-  }
-  const closeDone = () => { $("roomDone").hidden = true; $("roomPlay").focus({ preventScroll: true }); };
-  $("doneNext").addEventListener("click", () => { closeDone(); App.timer.start(); });
-  $("doneOther").addEventListener("click", () => {
-    if ($("roomDone").dataset.mode !== "focus") return close();
-    closeDone();
-    App.timer.skip();
-    App.timer.start();
-  });
-
   /* ---------- In and out ---------- */
   let opener = null, usualTint = null;
   // the phone's status bar goes dark with the room
@@ -712,19 +668,21 @@
     paintFull();
     paintMute();
     showPanel(null);
-    $("roomDone").hidden = true;
+    room.classList.toggle("touch-ui", touchUI());
+    setMenu(false);
     fit();
     if (start) App.timer.start();
     else App.timer.paint();
     // one frame later, so the room appears at once while the scene gets ready
     requestAnimationFrame(() => setTimeout(showScene, 0));
     stayAwake();
-    $("roomPlay").focus({ preventScroll: true });
+    if (!room.classList.contains("touch-ui")) $("roomPlay").focus({ preventScroll: true });
     wakeHud();
   }
   function close({ fromBack = false } = {}) {
     if (!isOpen) return;
     isOpen = false;
+    App.timer.pause(); // leaving the room stops the timer, and the time so far is counted
     exitFull();
     wakeLock?.release().catch(() => {});
     wakeLock = null;
@@ -734,7 +692,7 @@
     renderer?.pause();
     video.pause();
     room.hidden = true;
-    room.classList.remove("idle", "switching", "turned", "turn-left", "has-drawer");
+    room.classList.remove("idle", "switching", "turned", "turn-left", "has-drawer", "menu", "touch-ui");
     root.classList.remove("in-room");
     tint();
     behind().forEach((n) => (n.inert = false));
@@ -749,7 +707,10 @@
   $("roomFlip").addEventListener("click", () => { side = -side; fit(); });
   $("roomPlay").addEventListener("click", () => { Sound.resume(); App.timer.toggle(); wakeHud(); });
   $("roomReset").addEventListener("click", () => App.timer.reset());
-  $("roomSkip").addEventListener("click", () => { $("roomDone").hidden = true; App.timer.skip(); });
+  $("roomGear").addEventListener("click", () => { setMenu(!room.classList.contains("menu")); wakeHud(); });
+  $("roomExit2").addEventListener("click", () => close());
+  $("roomFull2").addEventListener("click", () => (fullElement() ? exitFull() : enterFull()));
+  $("roomFlip2").addEventListener("click", () => { side = -side; fit(); });
   $("roomScenesBtn").addEventListener("click", () => togglePanel("scenePanel"));
   $("roomSoundBtn").addEventListener("click", () => togglePanel("soundPanel"));
   $("tabScenes").addEventListener("click", () => showPanel("scenePanel"));
@@ -771,7 +732,7 @@
     $("roomChrono").setAttribute("aria-label", small ? "Make the timer bigger" : "Make the timer smaller");
   });
   // Tapping the scenery closes the drawer
-  room.addEventListener("click", (e) => { if (e.target.isConnected && panelOpen() && !e.target.closest(".drawer, .dock, .chrono, .room-top")) showPanel(null); }); // a button the drawer just replaced still counts as inside it
+  room.addEventListener("click", (e) => { if (e.target.isConnected && panelOpen() && !e.target.closest(".drawer, .dock, .chrono, .room-top, .gear")) showPanel(null); }); // a button the drawer just replaced still counts as inside it
 
   document.addEventListener("keydown", (e) => {
     if (!isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -798,6 +759,6 @@
   App.timer.watch(paint);
   $("heroFocus").addEventListener("click", () => open({ start: true }));
   $("startBtn").addEventListener("click", () => open({ start: true }));
-  App.room = { open, close, roundDone, setScene, mixFor, prefs, sound: Sound.status, strike: Sound.strike, scenes: SCENES, sounds: SOUNDS,
+  App.room = { open, close, setScene, mixFor, prefs, sound: Sound.status, strike: Sound.strike, scenes: SCENES, sounds: SOUNDS,
     clipOf, get isOpen() { return isOpen; } };
 })();

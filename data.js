@@ -13,13 +13,26 @@
    ========================================================= */
 
 const SITE = {
-  name: "MSc Shelf",
+  name: "Adhyayan",
   sharedBy: "Your Name",
   college: "Your College Name",
+  author: "Shiv",   // the name in the footer: "By Shiv"
   mainFolder: "",   // optional: link of your main Drive folder
   apiKey: "",       // optional: lists files automatically (see README)
   counter: true,    // shows "visitors so far" in the footer. false turns it off (see README)
-  demo: true        // set to false after you add your own content
+  demo: true,       // set to false after you add your own content
+
+  /* Get each new student's details sent to you (see README, "Get your students' details").
+     Leave form empty and nothing is sent: everything stays on the student's device.
+     form     : the "pre-filled link" of your Google Form (or the link of another form service)
+     ask      : extra questions in the sign-up. Choose from "email", "phone", "college"
+     required : which of those the student must answer
+     Every student's name, exam, semester and electives are sent too.   */
+  registration: {
+    form: "",
+    ask: ["email", "phone"],
+    required: ["email"]
+  }
 };
 
 /* ---------- Your course (exam) ----------

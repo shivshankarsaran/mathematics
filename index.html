@@ -3,33 +3,46 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MSc Shelf</title>
-  <meta name="description" content="Self-study companion: choose your exam and papers, add your own notes and links, plan your week and focus.">
+  <title>Adhyayan</title>
+  <meta name="description" content="Adhyayan, your study companion: choose your exam and papers, add your own notes and links, plan your week, track attendance and focus.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Adhyayan">
+  <meta property="og:description" content="Notes, papers, planner, attendance and a focus room for your studies.">
+  <meta name="twitter:card" content="summary">
   <meta name="theme-color" content="#eef0fc">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="MSc Shelf">
+  <meta name="apple-mobile-web-app-title" content="Adhyayan">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Figtree:wght@400..700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="room.css">
+  <link rel="stylesheet" href="profile.css">
+  <link rel="stylesheet" href="attendance.css">
   <script>
-    // Runs before the page paints: saved theme, and catching the install event early
-    try { var t = localStorage.getItem("shelf-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    // Runs before the page paints: the theme, and catching the install event early
+    // No saved choice means "Auto": dark from 7 pm to 6 am, light in between
+    (function () {
+      var t = null; try { t = localStorage.getItem("shelf-theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") { var h = new Date().getHours(); t = h >= 19 || h < 6 ? "dark" : "light"; }
+      document.documentElement.dataset.theme = t;
+    })();
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault(); window.__installEvent = e; window.dispatchEvent(new Event("installready"));
     });
   </script>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><g id="wordmark"><g fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="-4.5" r="4.5"/><path transform="translate(0 0)" d="M9 -9V0"/><circle cx="17.9" cy="-4.5" r="4.5"/><path transform="translate(13.4 0)" d="M9 -15V0"/><path transform="translate(27.6 0)" d="M0 -15V0M0 -4.5A4.5 4.5 0 0 1 9 -4.5V0"/><path transform="translate(41.8 0)" d="M0 -9V-4.5A4.5 4.5 0 0 0 9 -4.5M9 -9V1A4.5 4.5 0 0 1 4.5 5.5"/><circle cx="59.7" cy="-4.5" r="4.5"/><path transform="translate(55.2 0)" d="M9 -9V0"/><path transform="translate(69.4 0)" d="M0 -9V-4.5A4.5 4.5 0 0 0 9 -4.5M9 -9V1A4.5 4.5 0 0 1 4.5 5.5"/><circle cx="87.3" cy="-4.5" r="4.5"/><path transform="translate(82.8 0)" d="M9 -9V0"/><path transform="translate(97 0)" d="M0 -9V0M0 -4.5A4.5 4.5 0 0 1 9 -4.5V0"/></g></g></defs></svg>
   <a class="skip" href="#main">Skip to content</a>
   <div class="app">
     <aside class="nav">
-      <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="36" height="36"><span data-site-name>MSc Shelf</span></a>
+      <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="36" height="36"><svg class="wordmark" viewBox="-1.6 -16.6 109.2 23.7" aria-hidden="true" focusable="false"><use href="#wordmark"/></svg><span class="sr-only" data-site-name>Adhyayan</span></a>
       <nav class="tabs" aria-label="Main">
         <a href="#home" data-tab="home"><span data-icon="home"></span><span>Home</span></a>
         <a href="#library" data-tab="library"><span data-icon="library"></span><span>Library</span></a>
@@ -46,57 +59,35 @@
 
     <div class="page">
       <header class="topbar">
-        <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="34" height="34"><span data-site-name>MSc Shelf</span></a>
+        <a class="brand" href="#home"><img src="icons/icon.svg" alt="" width="34" height="34"><svg class="wordmark" viewBox="-1.6 -16.6 109.2 23.7" aria-hidden="true" focusable="false"><use href="#wordmark"/></svg><span class="sr-only" data-site-name>Adhyayan</span></a>
         <div class="topbar-actions">
-          <button type="button" class="icon-btn" data-install hidden aria-label="Install app"><span data-icon="install"></span></button>
+          <button type="button" class="btn btn-quiet install-pill" data-install hidden aria-label="Install app"><span data-icon="install"></span><span>Install</span></button>
           <button type="button" class="icon-btn theme-icon" data-theme-toggle aria-label="Switch between light and dark mode"></button>
         </div>
       </header>
+
+      <div class="guest-bar" id="guestBar" role="region" aria-label="Profile" hidden>
+        <p><b>Shared with you.</b> You can read this without a profile. Make one to keep your own papers, planner and progress.</p>
+        <button type="button" class="btn btn-solid" id="guestMake">Make my profile</button>
+      </div>
 
       <p class="demo-note" id="demoNote" hidden>These are sample subjects, classes and dates. Edit <b>data.js</b> and set <b>demo</b> to false.</p>
 
       <main id="main" tabindex="-1">
         <!-- Home -->
         <section class="view" data-view="home" aria-labelledby="greeting">
-          <div class="sky" id="sky">
-            <div class="sky-art" id="skyArt" aria-hidden="true"></div>
-            <div class="sky-content">
-              <button type="button" class="course-chip" id="courseChip" aria-haspopup="dialog"><span class="chip-label">Studying</span><b id="courseChipName"></b><span class="caret" aria-hidden="true"></span></button>
-              <p class="sky-date" id="skyDate"></p>
-              <h1 id="greeting">Hello</h1>
-              <p class="sky-line" id="skyLine"></p>
-              <div class="sky-actions">
-                <button type="button" class="btn btn-light" id="findBtn"><span data-icon="search"></span>Find a file</button>
-                <button type="button" class="btn btn-glass" id="heroFocus"><span data-icon="play"></span>Start focusing</button>
+          <div class="home-grid">
+            <div class="sky" id="sky" data-time="night">
+              <div class="sky-content">
+                <h1 id="greeting">Hello</h1>
+                <button type="button" class="lamp-btn" id="heroFocus"><span class="lamp-icon" aria-hidden="true"><span data-icon="play"></span></span><span class="lamp-text"><b>Start focusing</b><small>Open the focus room</small></span></button>
               </div>
-              <a class="name-btn" id="profileLink" href="#profile">Edit profile</a>
+              <div class="arch" aria-hidden="true"><div class="sky-art" id="skyArt"></div></div>
             </div>
-          </div>
 
-          <div class="board">
-            <section class="block area-today" aria-labelledby="hToday">
-              <div class="block-head"><h2 id="hToday">Today</h2><a href="#planner">Full week</a></div>
-              <div id="today"></div>
-            </section>
-            <section class="block area-exams" aria-labelledby="hExams">
-              <div class="block-head"><h2 id="hExams">Exam countdown</h2><a href="#planner">Add a date</a></div>
-              <div id="homeExams"></div>
-            </section>
-            <section class="block area-shelf" aria-labelledby="hShelf">
-              <div class="block-head"><h2 id="hShelf">Your shelf</h2><p id="shelfNote"></p></div>
-              <div class="shelves" id="shelves"></div>
-            </section>
-            <section class="block area-recent" aria-labelledby="hRecent">
-              <div class="block-head"><h2 id="hRecent">Continue studying</h2><a href="#library">All files</a></div>
-              <div id="recents"></div>
-            </section>
-            <section class="block area-progress" aria-labelledby="hProgress">
-              <div class="block-head"><h2 id="hProgress">Your progress</h2></div>
-              <div id="progress"></div>
-            </section>
-            <section class="block area-notices" id="noticeBlock" aria-labelledby="hNotices">
-              <div class="block-head"><h2 id="hNotices">Notice board</h2></div>
-              <div class="notices" id="notices"></div>
+            <section class="block exam-block" aria-labelledby="hExam">
+              <div class="block-head"><h2 id="hExam">Exam countdown</h2><a class="more-link" href="#planner">All dates</a></div>
+              <div class="exam-card" id="examCard"></div>
             </section>
           </div>
         </section>
@@ -110,21 +101,29 @@
               <button type="button" class="btn btn-solid" id="addResource"><span data-icon="plus"></span>Add resource</button>
             </div>
           </header>
-          <div class="toolbar">
-            <label class="search">
-              <span class="sr-only">Search files</span>
-              <span data-icon="search"></span>
-              <input id="search" type="search" placeholder="Search title, subject or type" autocomplete="off" enterkeyhint="search">
-              <kbd aria-hidden="true">/</kbd>
-            </label>
-            <div class="segmented" id="semFilter" role="group" aria-label="Semester"></div>
+          <div id="subjectPick">
+            <div class="pick-head">
+              <h2 id="pickTitle">Choose a subject</h2>
+              <div class="segmented" id="semFilter" role="group" aria-label="Semester"></div>
+            </div>
+            <div class="subject-grid" id="subjectGrid"></div>
           </div>
-          <div class="chips scroller" id="typeFilter" role="group" aria-label="File type"></div>
-          <div class="rail scroller" id="subjectRail" role="group" aria-label="Subject"></div>
-          <div id="subjectPanel"></div>
-          <p class="notice" id="notice" role="status" hidden></p>
-          <p class="count" id="count" aria-live="polite"></p>
-          <div id="list"></div>
+          <div id="subjectOpen" hidden>
+            <a class="back-link" id="backToSubjects" href="#library"><span data-icon="left"></span>All subjects</a>
+            <div id="subjectPanel"></div>
+            <div class="toolbar">
+              <label class="search">
+                <span class="sr-only">Search files</span>
+                <span data-icon="search"></span>
+                <input id="search" type="search" placeholder="Search in this subject" autocomplete="off" enterkeyhint="search">
+                <kbd aria-hidden="true">/</kbd>
+              </label>
+            </div>
+            <div class="chips scroller" id="typeFilter" role="group" aria-label="File type"></div>
+            <p class="notice" id="notice" role="status" hidden></p>
+            <p class="count" id="count" aria-live="polite"></p>
+            <div id="list"></div>
+          </div>
         </section>
 
         <!-- Planner -->
@@ -205,40 +204,33 @@
 
         <!-- Attendance -->
         <section class="view" data-view="attendance" aria-labelledby="hAttend" hidden>
-          <header class="view-head"><div><h1 id="hAttend">Attendance</h1><p>Set your weekly schedule, mark each class, and see where you stand. Saved on this device only.</p></div></header>
-          <div class="segmented att-tabs" id="attTabs" role="group" aria-label="Attendance sections">
-            <button type="button" data-sec="mark" aria-pressed="true">Mark</button>
-            <button type="button" data-sec="report" aria-pressed="false">Report</button>
-            <button type="button" data-sec="schedule" aria-pressed="false">Schedule</button>
-          </div>
+          <header class="view-head"><div><h1 id="hAttend">Attendance</h1><p>Tap Present or Absent after each class. We tell you how many you can still miss.</p></div></header>
           <div id="attBody"></div>
         </section>
 
         <!-- Focus -->
         <section class="view" data-view="focus" aria-labelledby="hFocus" hidden>
-          <header class="view-head"><h1 id="hFocus">Focus</h1><p>Pick a place, set your round and step inside.</p></header>
+          <header class="view-head"><h1 id="hFocus">Focus</h1><p>Pick a place and step inside. The timer counts your study time.</p></header>
           <div class="lobby">
             <img class="lobby-art" id="lobbyArt" alt="" width="960" height="540">
             <video class="lobby-art" id="lobbyVideo" muted loop playsinline preload="metadata" disablepictureinpicture hidden></video>
             <div class="lobby-body">
               <p class="lobby-scene" id="lobbyScene"></p>
-              <p class="lobby-time" id="lobbyTime" role="timer">25:00</p>
-              <p id="lobbyMode">Focus round</p>
+              <div class="lobby-clock" id="lobbyClock" role="timer"></div>
+              <p id="lobbyMode">Ready when you are</p>
               <button type="button" class="btn btn-light btn-big" id="startBtn"><span data-icon="play"></span><span id="startLabel">Enter focus room</span></button>
             </div>
           </div>
           <div class="scene-strip scroller" id="sceneStrip" role="group" aria-label="Scene"></div>
           <div class="focus-grid">
-            <section class="block" aria-labelledby="hRound">
-              <div class="block-head"><h2 id="hRound">Your round</h2></div>
+            <section class="block" aria-labelledby="hSession">
+              <div class="block-head"><h2 id="hSession">Your session</h2></div>
               <div class="card round-card">
-                <div class="field">Minutes of focus and break <div class="segmented" id="presets" role="group" aria-label="Round length"></div></div>
                 <label class="field">Studying <select id="focusSubject" data-subjects></select></label>
-                <label class="field">Goal for this round <input id="focusGoal" maxlength="80" list="goalIdeas" autocomplete="off" placeholder="e.g. Finish the Unit 2 exercises" enterkeyhint="done"></label>
+                <label class="field">Goal for today <input id="focusGoal" maxlength="80" list="goalIdeas" autocomplete="off" placeholder="e.g. Finish the Unit 2 exercises" enterkeyhint="done"></label>
                 <datalist id="goalIdeas"></datalist>
                 <div class="form-row">
-                  <button type="button" class="btn btn-quiet" id="resetBtn">Reset round</button>
-                  <button type="button" class="btn btn-quiet" id="skipBtn">Skip to break</button>
+                  <button type="button" class="btn btn-quiet" id="resetBtn">Reset timer</button>
                 </div>
                 <p class="note" id="roomTip"></p>
               </div>
@@ -254,13 +246,35 @@
         <section class="view" data-view="profile" aria-labelledby="hProfile" hidden>
           <header class="view-head"><h1 id="hProfile">Profile</h1><p>Saved on this device. No account or password.</p></header>
           <div class="profile-grid">
-            <div class="id-card" id="idCard"></div>
-            <section class="block" aria-labelledby="hDetails">
+            <div class="id-stage" id="idStage">
+              <div class="id-hang" id="idHang">
+                <svg class="lanyard" viewBox="0 0 300 96" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="lyStrap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2f8f"/><stop offset="1" stop-color="#1a1c5c"/></linearGradient>
+                    <linearGradient id="lyMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f5fb"/><stop offset=".5" stop-color="#9aa0b8"/><stop offset="1" stop-color="#eceef8"/></linearGradient>
+                  </defs>
+                  <path d="M66 -6 L146 78" stroke="url(#lyStrap)" stroke-width="22" stroke-linecap="butt" fill="none"/>
+                  <path d="M234 -6 L154 78" stroke="url(#lyStrap)" stroke-width="22" stroke-linecap="butt" fill="none"/>
+                  <path d="M66 -6 L146 78" stroke="#f6b73c" stroke-width="3" stroke-dasharray="7 5" fill="none"/>
+                  <path d="M234 -6 L154 78" stroke="#f6b73c" stroke-width="3" stroke-dasharray="7 5" fill="none"/>
+                  <rect x="139" y="64" width="22" height="16" rx="4" fill="#12143f"/>
+                  <rect x="136" y="72" width="28" height="24" rx="7" fill="url(#lyMetal)" stroke="#6c7391" stroke-width="1.2"/>
+                  <rect x="143" y="80" width="14" height="10" rx="3" fill="#2a2d55" opacity=".55"/>
+                </svg>
+                <button type="button" class="id-flip" id="idCard" aria-pressed="false"></button>
+              </div>
+              <p class="note id-hint">Tap the card to turn it over.</p>
+            </div>
+            <section class="block profile-side" aria-labelledby="hDetails">
+              <p class="namaste"><span lang="hi">नमस्ते</span>, <b id="namasteName"></b></p>
               <h2 class="sr-only" id="hDetails">Your details</h2>
               <form class="card" id="profileForm">
                 <label class="field">Your name <input name="name" maxlength="24" autocomplete="given-name" enterkeyhint="done"></label>
                 <fieldset id="semesterBox"><legend>Current semester</legend><div class="radios" id="semesterRadios"></div></fieldset>
+                <fieldset class="themes"><legend>Theme</legend><div class="radios" id="themeRadios" role="radiogroup" aria-label="Theme"></div><p class="note" id="themeNote"></p></fieldset>
+                <fieldset class="tones"><legend>Card colour</legend><div class="tone-row" id="idTones" role="radiogroup" aria-label="Card colour"></div></fieldset>
               </form>
+              <p class="note">This is your Adhyayan student card. It lives on this device and is not an official ID.</p>
             </section>
             <section class="block wide" aria-labelledby="hExams">
               <div class="block-head"><h2 id="hExams">My exams</h2><button type="button" class="btn btn-quiet" id="addExam"><span data-icon="plus"></span>Add or switch exam</button></div>
@@ -269,6 +283,13 @@
             <section class="block wide" aria-labelledby="hPapers">
               <div class="block-head"><h2 id="hPapers">Your papers</h2><p id="papersNote">Core papers are fixed. Changes save automatically.</p></div>
               <div class="paper-cards" id="profilePapers"></div>
+            </section>
+            <section class="block wide" aria-labelledby="hApp" id="appBlock">
+              <div class="block-head"><h2 id="hApp">Use it like an app</h2></div>
+              <div class="app-grid">
+                <div class="card app-card" id="appInstall"></div>
+                <div class="card app-card" id="appOffline"></div>
+              </div>
             </section>
             <section class="block wide" aria-labelledby="hData">
               <div class="block-head"><h2 id="hData">Your data</h2></div>
@@ -287,9 +308,36 @@
       </main>
 
       <footer class="footer">
-        <p id="footerBy"></p>
-        <p>Official files open from Google Drive. If one asks you to request access, tell the person who shared this app. What you add yourself stays on your device.</p>
-        <p class="visits" id="visits" hidden><span class="visits-dot" aria-hidden="true"></span><b id="visitCount">0</b><span id="visitLabel">visitors so far</span></p>
+        <div class="foot-card">
+          <div class="foot-toran" aria-hidden="true"></div>
+          <div class="foot-main">
+            <div class="foot-brand">
+              <svg class="foot-word" viewBox="-1.6 -16.6 109.2 23.7" aria-hidden="true" focusable="false"><use href="#wordmark"/></svg>
+              <p class="foot-hi" lang="hi" aria-hidden="true">अध्ययन</p>
+              <p class="foot-line">Made with care for every student who studies late into the night.</p>
+            </div>
+            <div class="foot-by-wrap">
+              <svg class="foot-diya" viewBox="0 0 120 90" aria-hidden="true" focusable="false">
+                <defs>
+                  <radialGradient id="fdGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
+                  <linearGradient id="fdFlame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a1c"/><stop offset=".6" stop-color="#ffd24a"/><stop offset="1" stop-color="#fff4c4"/></linearGradient>
+                  <linearGradient id="fdClay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6a636"/><stop offset="1" stop-color="#9a5614"/></linearGradient>
+                </defs>
+                <circle cx="60" cy="34" r="36" fill="url(#fdGlow)"/>
+                <g class="foot-flame"><path d="M60 7C66 18 74 24 74 36C74 45 68 50 60 50C52 50 46 45 46 36C46 24 54 18 60 7Z" fill="url(#fdFlame)"/><path d="M60 28C63 33 66 36 66 41C66 45 63 47 60 47C57 47 54 45 54 41C54 36 57 33 60 28Z" fill="#fffbe6" opacity=".92"/></g>
+                <path d="M14 54C34 51 86 51 106 54C106 73 85 85 60 85C35 85 14 73 14 54Z" fill="url(#fdClay)"/>
+                <path d="M14 54C34 59 86 59 106 54" fill="none" stroke="#ffe3a0" stroke-opacity=".65" stroke-width="2"/>
+                <path d="M42 68C52 73 68 73 78 68" fill="none" stroke="#ffe3a0" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+              <p class="foot-by"><span>By</span> <b id="footerBy">Shiv</b></p>
+              <i class="foot-orn" aria-hidden="true"></i>
+            </div>
+            <div class="foot-visits">
+              <p class="visits" id="visits" hidden><b id="visitCount">0</b><span id="visitLabel">visitors so far</span></p>
+            </div>
+          </div>
+          <p class="foot-small">Official files open from Google Drive. If one asks you to request access, tell the person who shared this app. What you add yourself stays on your device.</p>
+        </div>
       </footer>
     </div>
   </div>
@@ -298,6 +346,7 @@
     <div class="viewer-head">
       <h2 id="viewerTitle"></h2>
       <div class="viewer-actions">
+        <button class="btn btn-quiet" id="viewerShare" type="button" hidden><span data-icon="share"></span>Share</button>
         <a class="btn btn-quiet" id="viewerOpen" target="_blank" rel="noopener">Open in Drive</a>
         <a class="btn btn-solid" id="viewerDownload" target="_blank" rel="noopener">Download</a>
         <button class="icon-btn" id="viewerClose" type="button" aria-label="Close preview"><span data-icon="close"></span></button>
@@ -309,7 +358,7 @@
   <dialog class="setup" id="setup" aria-labelledby="setupTitle">
     <form id="setupForm" novalidate>
       <header class="setup-head">
-        <img src="icons/icon.svg" alt="" width="52" height="52">
+        <div class="setup-brand"><img src="icons/icon.svg" alt="" width="52" height="52"><svg class="wordmark" viewBox="-1.6 -16.6 109.2 23.7" aria-hidden="true" focusable="false"><use href="#wordmark"/></svg></div>
         <h2 id="setupTitle" tabindex="-1">Welcome</h2>
         <p id="setupStep"></p>
       </header>
@@ -320,6 +369,12 @@
             <details><summary>Show me how</summary><ol id="iosSteps"></ol></details>
           </div>
           <label class="field">Your name <input name="name" maxlength="24" autocomplete="given-name" enterkeyhint="next"></label>
+          <div class="setup-extra" id="setupExtra" hidden>
+            <label class="field" data-ask="email">Email <input name="email" type="email" maxlength="80" autocomplete="email" inputmode="email"></label>
+            <label class="field" data-ask="phone">Phone or WhatsApp number <input name="phone" type="tel" maxlength="20" autocomplete="tel" inputmode="tel"></label>
+            <label class="field" data-ask="college">College <input name="college" maxlength="60" autocomplete="organization"></label>
+            <label class="consent"><input type="checkbox" name="consent"><span id="consentText"></span></label>
+          </div>
           <label class="restore">Moving from another device? Restore a backup<input class="sr-only" type="file" accept=".json,application/json" data-restore></label>
         </div>
         <div class="setup-step" data-step="2" hidden>
@@ -338,9 +393,10 @@
           </div>
         </div>
         <p class="error" id="setupError" role="alert"></p>
-        <p class="note">Your profile is saved only on this device. No account or password.</p>
+        <p class="note" id="setupNote">Your profile is saved only on this device. No account or password.</p>
       </div>
       <footer class="setup-foot">
+        <button type="button" class="btn btn-quiet" id="setupLater" hidden>Not now</button>
         <button type="button" class="btn btn-quiet" id="setupBack" hidden>Back</button>
         <button class="btn btn-solid" id="setupNext">Continue</button>
       </footer>
@@ -445,7 +501,7 @@
   <div class="install" id="installSheet" role="dialog" aria-labelledby="installTitle" hidden>
     <img src="icons/icon-192.png" alt="" width="56" height="56">
     <div class="install-text">
-      <h2 id="installTitle">Install MSc Shelf</h2>
+      <h2 id="installTitle">Install Adhyayan</h2>
       <p>Add it to your home screen and open it like any other app.</p>
     </div>
     <ol class="install-steps" id="installSteps" hidden></ol>
@@ -482,29 +538,24 @@
       </header>
       <div class="room-core">
         <button type="button" class="chrono" id="roomChrono" aria-label="Make the timer smaller">
-          <svg class="chrono-ring" viewBox="0 0 400 400" aria-hidden="true">
-            <circle class="chrono-disc" cx="200" cy="200" r="176"/>
-            <circle class="chrono-track" cx="200" cy="200" r="176"/>
-            <circle class="chrono-arc" id="roomArc" cx="200" cy="200" r="176" pathLength="100" transform="rotate(-90 200 200)"/>
-            <g id="roomHead"><circle cx="200" cy="24" r="7"/></g>
-          </svg>
-          <span class="chrono-face">
-            <span class="chrono-mode" id="roomMode"></span>
-            <span class="digits" id="roomDigits" role="timer"></span>
-          </span>
+          <span class="chrono-mode" id="roomMode"></span>
+          <span class="room-flip" id="roomDigits" role="timer"></span>
         </button>
         <div class="room-intent"><p id="roomSubject"></p><p id="roomGoal"></p></div>
-        <div class="room-dots" id="roomDots" aria-hidden="true"></div>
       </div>
-      <div class="room-bottom chrome">
+      <button type="button" class="orb-btn chrome gear" id="roomGear" aria-expanded="false" aria-controls="roomDock" aria-label="Settings"><span data-icon="settings"></span></button>
+      <div class="room-bottom chrome" id="roomDock">
         <div class="dock" role="group" aria-label="Focus controls">
-          <button type="button" id="roomReset" aria-label="Reset round"><span data-icon="reset"></span><span>Reset</span></button>
+          <button type="button" id="roomReset" aria-label="Reset the timer to zero"><span data-icon="reset"></span><span>Reset</span></button>
           <button type="button" class="dock-main" id="roomPlay"></button>
-          <button type="button" id="roomSkip" aria-label="Skip to the next round"><span data-icon="skip"></span><span>Skip</span></button>
           <i aria-hidden="true"></i>
           <button type="button" id="roomScenesBtn" aria-expanded="false" aria-controls="roomDrawer" aria-label="Scenes"><span data-icon="image"></span><span>Scenes</span></button>
           <button type="button" id="roomSoundBtn" aria-expanded="false" aria-controls="roomDrawer" aria-label="Sound mixer"><span data-icon="sliders"></span><span>Sound</span></button>
           <button type="button" id="roomMute" aria-pressed="false"></button>
+          <i class="touch-only" aria-hidden="true"></i>
+          <button type="button" class="touch-only" id="roomFull2" aria-label="Full screen"><span data-icon="expand"></span><span>Full</span></button>
+          <button type="button" class="touch-only" id="roomFlip2" aria-label="Flip the screen" hidden><span data-icon="flip"></span><span>Flip</span></button>
+          <button type="button" class="touch-only" id="roomExit2" aria-label="Leave the focus room"><span data-icon="close"></span><span>Leave</span></button>
         </div>
       </div>
       <aside class="drawer" id="roomDrawer" aria-label="Scenes and sound" hidden>
@@ -530,22 +581,19 @@
           </div>
         </section>
       </aside>
-      <section class="done" id="roomDone" role="alertdialog" aria-labelledby="doneTitle" aria-describedby="doneText" hidden>
-        <h2 id="doneTitle"></h2>
-        <p id="doneText"></p>
-        <div><button type="button" class="pill-btn" id="doneOther"></button><button type="button" class="pill-btn solid" id="doneNext"></button></div>
-      </section>
       <p class="room-hint" id="roomHint" role="status"></p>
     </div>
   </div>
 
   <script src="data.js"></script>
   <script src="core.js"></script>
+  <script src="flip.js"></script>
   <script src="library.js"></script>
   <script src="companion.js"></script>
   <script src="exams.js"></script>
   <script src="notify.js"></script>
   <script src="attendance.js"></script>
+  <script src="register.js"></script>
   <script src="profile.js"></script>
   <script src="scenes.js"></script>
   <script src="soundlab.js"></script>

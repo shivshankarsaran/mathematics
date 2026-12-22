@@ -4,14 +4,23 @@
   const { $, el, icon, subjects, byId, semesters, tint, store, toast } = App;
   // semester null means "follow the profile"
   const state = { semester: null, type: "all", subject: null, query: "" };
-  const shownSemester = () => state.semester ?? App.semester();
+  const shownSemester = () => (semesters.includes(state.semester) ? state.semester : App.semester());
   const missing = () => toast("No link added yet. Paste it in data.js.");
   const subjectHref = (id) => `#subject=${encodeURIComponent(id)}`;
 
   /* ---------- Preview window ---------- */
-  function openViewer(title, drive) {
+  // The link someone else can open: a page of this app that shows one file, with no profile needed
+  const pageUrl = () => `${location.origin}${location.pathname}${location.search}`;
+  const fileLink = (item) => `${pageUrl()}#file=${encodeURIComponent(item.key)}`;
+  // Your own links and notes live only on your device, so those share the original link instead
+  const shareLink = (item) => (item.mine ? item.drive?.open : fileLink(item));
+  let viewerLink = "";
+
+  function openViewer(title, drive, link = "") {
     if (!drive) return missing();
     if (!drive.preview) return void window.open(drive.open, "_blank", "noopener");
+    viewerLink = link;
+    $("viewerShare").hidden = !link;
     $("viewerTitle").textContent = title;
     $("viewer").classList.remove("is-note");
     $("viewerOpen").hidden = false;
@@ -25,6 +34,7 @@
     $("viewer").showModal();
   }
   $("viewerClose").addEventListener("click", () => $("viewer").close());
+  $("viewerShare").addEventListener("click", () => App.share(`${$("viewerTitle").textContent} on ${SITE.name}`, viewerLink));
   $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) $("viewer").close(); });
   $("viewer").addEventListener("close", () => {
     $("viewerBody").replaceChildren();
@@ -35,6 +45,7 @@
 
   // A note you typed yourself opens in the same window
   function openNote(item) {
+    $("viewerShare").hidden = true;
     $("viewerTitle").textContent = item.title;
     $("viewer").classList.add("is-note");
     $("viewerOpen").hidden = true;
@@ -48,8 +59,14 @@
   function openFile(item) {
     if (item.drive || item.note) App.addRecent(item);
     if (item.note) openNote(item);
-    else openViewer(item.title, item.drive);
+    else openViewer(item.title, item.drive, item.drive && !item.mine ? shareLink(item) : "");
     App.render();
+  }
+  // Someone arrived through a shared link to this file. Pages that can't be shown inside the app
+  // would open in a new tab, which browsers block unless a button was tapped.
+  function openShared(item) {
+    if (item.drive && !item.drive.preview) return toast(`Tap Open to see ${item.title}`);
+    openFile(item);
   }
 
   /* ---------- Rendering ---------- */
@@ -59,31 +76,57 @@
         onclick: () => onPick(value) }, label)));
   }
 
-  function renderFilters() {
-    const active = byId.get(state.subject);
-    $("semFilter").hidden = semesters.length < 2;
-    pressButtons($("semFilter"), [["all", "Both"], ...semesters.map((s) => [s, `Sem ${s}`])],
-      active ? active.semester : shownSemester(), (value) => {
-        state.semester = value;
-        if (state.subject) location.hash = "library";
-        else App.render();
-      }, "sem");
+  // Subject first: nothing else shows until a subject (or Saved) is chosen
+  const picking = () => !state.subject && state.type !== "saved";
+  const fileCount = (s) => App.items.filter((f) => f.subject === s).length;
 
-    const types = [...new Set(App.items.filter((f) => App.isMine(f.subject)).map((f) => f.type))].sort();
+  function renderFilters() {
+    const pick = picking();
+    $("subjectPick").hidden = !pick;
+    $("subjectOpen").hidden = pick;
+    $("semFilter").hidden = semesters.length < 2;
+    pressButtons($("semFilter"), semesters.map((s) => [s, `Sem ${s}`]), shownSemester(), (value) => {
+      state.semester = value;
+      App.render();
+    }, "sem");
+
+    const scope = state.subject ? App.items.filter((f) => f.subject.id === state.subject) : App.items.filter((f) => App.isMine(f.subject));
+    const types = [...new Set(scope.map((f) => f.type))].sort();
     pressButtons($("typeFilter"), [["all", "All types"], ["saved", "Saved"], ...types.map((t) => [`type:${t}`, t])], state.type,
       (value) => { state.type = value; App.render(); }, "type");
+    $("typeFilter").hidden = !state.subject;
+  }
 
-    // Your papers only; an elective you haven't picked shows as DSE1, DSE2 or DSE3
-    const shown = active ? [active.semester] : shownSemester() === "all" ? semesters : [shownSemester()];
-    $("subjectRail").replaceChildren(...shown.flatMap((sem) => App.papers(sem).map(({ slot, subject: s }) => {
+  function renderSubjects() {
+    if (!picking()) return;
+    const sem = shownSemester();
+    const cards = App.papers(sem).map(({ slot, label, subject: s }) => {
       if (!s) {
-        return el("button", { type: "button", class: "empty-slot", "data-fk": `rail:${sem}:${slot}`,
+        return el("button", { type: "button", class: "subject-card is-empty", "data-fk": `subj:${sem}:${slot}`,
           "aria-label": `Choose ${slot} for ${App.termLabel(sem)}`, onclick: () => App.openPicker(sem, slot) },
-          shown.length > 1 ? `Sem ${sem} ${slot}` : slot);
+          el("span", { class: "sc-label" }, slot), el("b", { class: "sc-name" }, `Choose your ${slot}`),
+          el("span", { class: "sc-meta" }, "Pick the elective you are studying"));
       }
-      return el("button", { type: "button", style: tint(s), "aria-pressed": String(s.id === state.subject), "data-fk": `rail:${s.id}`,
-        onclick: () => { location.hash = s.id === state.subject ? "library" : subjectHref(s.id).slice(1); } }, s.name);
-    })));
+      const p = App.progressOf(s), n = fileCount(s);
+      const meta = [`${n} ${n === 1 ? "file" : "files"}`, p.total ? `${p.count} of ${p.total} ${s.mine ? "topics" : "units"} done` : ""].filter(Boolean).join(", ");
+      return el("a", { class: "subject-card", href: subjectHref(s.id), style: tint(s), "data-fk": `subj:${s.id}` },
+        el("span", { class: "sc-label" }, label, s.code && el("em", {}, s.code)),
+        el("b", { class: "sc-name" }, s.name),
+        el("span", { class: "sc-meta" }, meta),
+        p.total > 0 && el("i", { class: "sc-bar", style: `--p:${Math.round(p.ratio * 100)}`, "aria-hidden": "true" }));
+    });
+    const saved = App.items.filter((f) => App.isSaved(f)).length;
+    if (saved) {
+      cards.push(el("button", { type: "button", class: "subject-card is-saved", "data-fk": "subj:saved", onclick: () => { state.type = "saved"; App.render(); } },
+        el("span", { class: "sc-label" }, icon("star"), "Saved"), el("b", { class: "sc-name" }, "Starred files"),
+        el("span", { class: "sc-meta" }, `${saved} ${saved === 1 ? "file" : "files"} from all subjects`)));
+    }
+    if (App.course.mine) {
+      cards.push(el("button", { type: "button", class: "subject-card is-empty", "data-fk": "add-paper", onclick: () => App.openCourseEditor(App.courseId) },
+        el("span", { class: "sc-label" }, icon("plus"), "Paper"), el("b", { class: "sc-name" }, "Add a paper"), el("span", { class: "sc-meta" }, "Add another subject to this exam")));
+    }
+    $("subjectGrid").replaceChildren(...cards);
+    $("pickTitle").textContent = semesters.length > 1 ? `Choose a subject for ${App.termLabel(sem)}` : "Choose a subject";
   }
 
   function ring(ratio, label) {
@@ -97,7 +140,7 @@
     const p = App.progressOf(s);
     const slot = s.slots.find((x) => App.chosen(s.semester, x) === s);
     const free = s.slots.find((x) => !App.chosen(s.semester, x)) || s.slots[0];
-    const paper = s.mine ? "Your paper" : s.core ? "Core paper" : slot ? `Your ${slot}` : "Elective you haven't picked";
+    const paper = s.mine ? "Your paper" : s.core ? "Core paper" : !App.profile() ? "Elective paper" : slot ? `Your ${slot}` : "Elective you haven't picked";
     const openPaper = (next) => { location.hash = subjectHref(next.id).slice(1); };
     $("subjectPanel").replaceChildren(el("div", { class: "subject-panel", style: tint(s) },
       el("div", { class: "subject-top" },
@@ -170,7 +213,7 @@
               "aria-label": `Download ${title}`, onclick: () => App.addRecent(item) }, icon("download"))
           : !drive && !note && el("button", { type: "button", class: "icon-btn", title: "Download", "aria-label": `Download ${title}`, onclick: missing }, icon("download")),
         !note && el("button", { type: "button", class: "icon-btn", title: "Share", "aria-label": `Share ${title}`,
-          onclick: () => (drive ? App.share(title, drive.open) : missing()) }, icon("share"))));
+          onclick: () => (drive ? App.share(`${title} on ${SITE.name}`, shareLink(item)) : missing()) }, icon("share"))));
   }
 
   const empty = (heading, text, label, action) => el("div", { class: "empty" }, el("h3", {}, heading), el("p", {}, text),
@@ -179,18 +222,18 @@
   function clearFilters() {
     Object.assign(state, { semester: null, type: "all", query: "" });
     $("search").value = "";
-    if (state.subject) location.hash = "library";
-    else App.render();
+    App.render();
   }
 
   function renderList() {
+    if (picking()) return;
     const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
     const shown = App.items.filter((f) => {
       if (state.subject) {
         if (f.subject.id !== state.subject) return false;
       } else if (state.type !== "saved") { // saved files always show, whatever the filters
         if (!App.isMine(f.subject)) return false;
-        if (shownSemester() !== "all" && f.subject.semester !== shownSemester()) return false;
+
       }
       if (state.type === "saved" && !App.isSaved(f)) return false;
       if (state.type.startsWith("type:") && f.type !== state.type.slice(5)) return false;
@@ -307,10 +350,15 @@
 
   App.views.library = () => {
     $("libraryCourse").textContent = App.course.name;
-    renderFilters(); renderSubjectPanel(); renderList();
+    renderFilters(); renderSubjects(); renderSubjectPanel(); renderList();
   };
+  $("backToSubjects").addEventListener("click", (e) => {
+    e.preventDefault();
+    state.type = "all"; state.query = $("search").value = "";
+    if (state.subject) location.hash = "library"; else App.render();
+  });
   App.library = {
-    openFile,
+    openFile, openShared,
     reset() { Object.assign(state, { semester: null, type: "all" }); },
     setSubject(id) {
       if (state.subject === id) return;

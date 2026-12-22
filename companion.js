@@ -23,25 +23,28 @@
   function buildScene() {
     let seed = 7;
     const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const stars = Array.from({ length: 70 }, () => el("i", { class: "star-dot", style:
-      `left:${random() * 100}%;top:${random() * 68}%;--s:${1 + random() * 2}px;animation-delay:${-random() * 4}s` }));
+    const stars = Array.from({ length: 34 }, () => el("i", { class: "star-dot", style:
+      `left:${random() * 100}%;top:${random() * 62}%;--s:${1 + random() * 1.8}px;animation-delay:${-random() * 4}s` }));
     const clouds = [0, 1, 2].map((n) => el("i", { class: `cloud c${n}` }));
-    // Campus skyline: library building between two hills
-    const windows = [];
-    for (let row = 0; row < 2; row++) {
-      for (let col = 0; col < 7; col++) {
-        windows.push(`<rect class="win${(row * 7 + col) % 3 === 0 ? " dim" : ""}" x="${846 + col * 28}" y="${106 + row * 30}" width="12" height="18" rx="6"/>`);
-      }
-    }
     const art = el("div", { class: "sky-layers" }, ...stars, ...clouds, el("i", { class: "comet" }), el("i", { class: "orb", id: "orb" }));
+    // A college with a dome and two small chhatris, between two hills
+    const lit = (x, y, w, h, dim) => `<rect class="win${dim ? " dim" : ""}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${w / 2}"/>`;
+    const chhatri = (x) => `<g><rect x="${x - 10}" y="86" width="20" height="8"/><path d="M${x - 12} 86a12 12 0 0 1 24 0Z"/><rect x="${x - 1}" y="68" width="2" height="8"/></g>`;
     const land = el("div", { class: "land" });
-    land.innerHTML = `<svg viewBox="0 0 1200 220" preserveAspectRatio="xMaxYMax slice">
-      <path class="hill-far" d="M0 150C150 90 290 100 430 140S720 190 880 120s240-50 320-10v110H0Z"/>
-      <g class="campus"><path d="M826 96 938 46l112 50v6H826Z"/><rect x="834" y="100" width="208" height="90"/>
-        <rect x="930" y="20" width="16" height="34"/><circle cx="938" cy="76" r="11" class="win"/></g>
-      ${windows.join("")}
-      <path class="hill-near" d="M0 190c130-40 260-30 390-2s290 22 430-6 270-12 380 10v28H0Z"/>
-      <g class="trees"><circle cx="770" cy="176" r="20"/><circle cx="798" cy="184" r="14"/><circle cx="1072" cy="178" r="18"/><circle cx="170" cy="168" r="16"/><circle cx="194" cy="176" r="11"/></g>
+    land.innerHTML = `<svg viewBox="0 0 300 170" preserveAspectRatio="xMidYMax slice">
+      <path class="hill-far" d="M0 122C46 96 96 108 150 100S256 82 300 108V170H0Z"/>
+      <g class="campus">
+        <rect x="58" y="104" width="184" height="50"/>
+        <rect x="112" y="82" width="76" height="72"/>
+        <path d="M118 82a32 32 0 0 1 64 0Z"/>
+        <rect x="148.5" y="34" width="3" height="16"/><circle cx="150" cy="32" r="3.2"/>
+        ${chhatri(76)}${chhatri(224)}
+      </g>
+      ${lit(130, 92, 10, 22)}${lit(145, 92, 10, 22, 1)}${lit(160, 92, 10, 22)}
+      ${lit(70, 112, 9, 18)}${lit(86, 112, 9, 18, 1)}${lit(205, 112, 9, 18)}${lit(221, 112, 9, 18, 1)}
+      <rect class="campus-step" x="128" y="150" width="44" height="5"/>
+      <path class="hill-near" d="M0 150c60-16 118-6 176-10s92-14 124-2v32H0Z"/>
+      <g class="trees"><circle cx="30" cy="150" r="15"/><circle cx="50" cy="156" r="11"/><circle cx="266" cy="148" r="14"/><circle cx="284" cy="156" r="10"/></g>
     </svg>`;
     $("skyArt").replaceChildren(art, land);
   }
@@ -63,19 +66,32 @@
     const hello = hour >= 5 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : hour >= 17 && hour < 22 ? "Good evening" : "Up late";
     const mark = hello === "Up late" ? "?" : "";
     $("greeting").replaceChildren(...(name ? [el("span", {}, `${hello},`), " ", el("span", {}, `${name}${mark}`)] : [`${hello}${mark}`]));
-    $("skyDate").textContent = now.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" });
-    $("profileLink").textContent = semesters.length > 1 ? `Semester ${App.semester()}, edit profile` : "Edit profile";
-    $("courseChipName").textContent = App.course.name;
-
-    const exam = App.allExams()[0];
-    const open = store.get("tasks", []).filter((x) => !x.done).length;
-    const left = classesOn(now.getDay()).filter((c) => minutes(c.end || c.time) > hour * 60).length;
-    $("skyLine").textContent = [
-      exam ? `${exam.info ? `${exam.info.name} ${exam.title.charAt(0).toLowerCase()}${exam.title.slice(1)}` : exam.title} is ${inDays(exam.days)}.` : "",
-      left ? `${left} ${left === 1 ? "thing" : "things"} left on today's timetable.` : "",
-      open ? `${open} ${open === 1 ? "task" : "tasks"} to finish.` : ""
-    ].filter(Boolean).join(" ") || "Your notes, classes and plans in one place.";
+    fitGreeting();
   }
+
+  // A long name gets a smaller size instead of being cut in the middle of a word.
+  // If even that does not fit beside the window, the window steps aside.
+  function fitGreeting() {
+    const sky = $("sky"), h = $("greeting");
+    sky.classList.remove("is-long");
+    const longest = (h.lastElementChild?.textContent || h.textContent).split(/\s+/).reduce((a, w) => (w.length > a.length ? w : a), "");
+    const fit = () => {
+      h.style.fontSize = "";
+      if (!longest || !h.clientWidth) return true;
+      const probe = el("span", { "aria-hidden": "true", style: "position:absolute;visibility:hidden;white-space:nowrap;font:inherit;letter-spacing:inherit" }, longest);
+      h.append(probe);
+      const need = probe.getBoundingClientRect().width;
+      probe.remove();
+      if (need <= h.clientWidth) return true;
+      const size = parseFloat(getComputedStyle(h).fontSize) * (h.clientWidth / need) * .97;
+      h.style.fontSize = `${Math.max(28, size).toFixed(1)}px`;
+      return size >= 28;
+    };
+    if (!fit()) { sky.classList.add("is-long"); fit(); }
+  }
+  let fitFrame = 0;
+  window.addEventListener("resize", () => { cancelAnimationFrame(fitFrame); fitFrame = requestAnimationFrame(() => App.views.home && document.body.dataset.page === "home" && fitGreeting()); });
+  document.fonts?.ready.then(() => document.body.dataset.page === "home" && fitGreeting());
 
   /* ---------- Home blocks ---------- */
   function classRow(c, status, editable) {
@@ -92,29 +108,6 @@
       status === "now" && el("em", {}, "Now"), status === "next" && el("em", {}, "Next"));
   }
 
-  function renderToday() {
-    const now = new Date();
-    const at = now.getHours() * 60 + now.getMinutes();
-    const list = classesOn(now.getDay());
-    const note = electiveNote() && el("p", { class: "note" }, electiveNote());
-    const fill = (content) => $("today").replaceChildren(...[content, note].filter(Boolean));
-    if (!list.length) {
-      const offset = [1, 2, 3, 4, 5, 6, 7].find((n) => classesOn((now.getDay() + n) % 7).length);
-      return fill(offset
-        ? hint(`Nothing planned today. Next up is ${FULL_DAYS[(now.getDay() + offset) % 7]} at ${clock(classesOn((now.getDay() + offset) % 7)[0].time)}.`)
-        : hint("No classes or plans yet. Build your own weekly timetable.", "Make my timetable", "#planner"));
-    }
-    let nextFound = false;
-    fill(el("ol", { class: "timeline" }, list.map((c) => {
-      const start = minutes(c.time), end = minutes(c.end || c.time) || start + 60;
-      let status = "";
-      if (at >= end) status = "past";
-      else if (at >= start) status = "now";
-      else if (!nextFound) { status = "next"; nextFound = true; }
-      return classRow(c, status);
-    })));
-  }
-
   function examTicket(e, removable) {
     const d = App.parseDate(e.date);
     return el("li", { class: "ticket", style: tint(e.info) },
@@ -125,82 +118,55 @@
         onclick: () => { store.set("exams", store.get("exams", []).filter((x) => x.id !== e.id)); App.render(); } }, icon("trash")));
   }
 
-  function renderShelves() {
-    let i = 0, gaps = 0;
-    const current = App.semester();
-    const many = semesters.length > 1;
-    const own = !!App.course.mine;
-    $("shelves").replaceChildren(...[current, ...semesters.filter((s) => s !== current)].map((sem) => {
-      const books = App.papers(sem).map(({ slot, label, subject: s }, n) => {
-        const height = [100, 96, 104, 90, 98, 93, 101][n % 7];
-        if (!s) { // not picked yet: just the box name, no book
-          gaps++;
-          return el("button", { type: "button", class: "gap", style: `--h:${height}`, "data-fk": `gap:${sem}:${slot}`,
-            "aria-label": `Choose ${slot} for ${App.termLabel(sem)}`, onclick: () => App.openPicker(sem, slot) }, slot);
-        }
-        const p = App.progressOf(s);
-        const about = `${s.name}, ${label}, ${Math.round(p.ratio * 100)}% of ${s.mine ? "topics" : "syllabus"} done`;
-        return el("a", { class: "book", href: `#subject=${encodeURIComponent(s.id)}`, "data-id": s.id, title: about,
-          "data-fk": `book:${s.id}`, "aria-label": about,
-          style: `${tint(s)};--h:${height};--i:${i++};--p:${p.ratio}` },
-          p.count > 0 && el("i", { class: "ribbon" }),
-          el("span", { class: "book-name" }, s.name),
-          el("span", { class: "book-count" }, label));
-      });
-      if (own) books.push(el("button", { type: "button", class: "gap", style: "--h:94", "data-fk": "add-paper", "aria-label": "Add a paper to this exam",
-        onclick: () => App.openCourseEditor(App.courseId) }, "+"));
-      return el("div", { class: "shelf" }, el("div", { class: "books" }, books),
-        el("h3", {}, App.termLabel(sem), many && sem === current && el("em", {}, "Current")));
-    }));
-    $("shelfNote").textContent = `${gaps ? "Tap an empty DSE space to choose that elective. " : ""}The gold ribbon grows as you tick off ${own ? "topics" : "syllabus units"}.`;
-  }
+  /* ---------- Exam countdown ---------- */
+  const whenText = (d) => d === 0 ? "Today" : d === 1 ? "Tomorrow" : `In ${d} days`;
+  const examName = (e) => e.headline || e.info?.name || e.title;
+  const examSub = (e) => e.sub || (e.info ? e.title : e.mine ? "Added by you" : "For everyone");
+  const dayLine = (e) => [niceDate(e.date, { weekday: "short", day: "numeric", month: "short" }), e.time && App.isTime(e.time) ? clock(e.time) : ""].filter(Boolean).join(", ");
 
-  function renderRecents() {
-    const recent = App.recentItems().slice(0, 4);
-    if (!recent.length) return $("recents").replaceChildren(hint("Files you open will wait for you here.", "Browse the library", "#library"));
-    $("recents").replaceChildren(el("ul", { class: "recent-list" }, recent.map((f) => el("li", {},
-      el("button", { type: "button", style: tint(f.subject), "data-fk": `recent:${f.key}`, onclick: () => App.library.openFile(f) },
-        el("span", { class: "badge" }, f.badge), el("span", {}, el("b", {}, f.title), el("small", {}, f.subject.name)))))));
+  function renderExams() {
+    const list = App.allExams();
+    const card = $("examCard");
+    card.style.cssText = "";
+    if (!list.length) {
+      card.classList.add("is-empty");
+      card.replaceChildren(el("div", { class: "exam-empty" },
+        el("span", { class: "exam-empty-icon", "aria-hidden": "true" }, icon("planner")),
+        el("b", {}, "No exam dates yet"),
+        el("p", {}, "Add a date in the Planner and the countdown starts here."),
+        el("a", { class: "btn btn-solid", href: "#planner" }, "Add an exam date")));
+      return;
+    }
+    card.classList.remove("is-empty");
+    const [next, ...rest] = list;
+    card.style.cssText = tint(next.info);
+    const digits = next.days === 0 ? [el("span", { class: "leaf-digit is-word" }, el("b", {}, "Today"))]
+      : String(next.days).split("").map((d) => el("span", { class: "leaf-digit" }, el("b", {}, d)));
+    const unit = next.days === 0 ? "All the best!" : next.days === 1 ? "day left" : "days left";
+    card.replaceChildren(...[
+      el("div", { class: "exam-lead" },
+        el("div", { class: "leaf", role: "img", "aria-label": next.days === 0 ? "Exam today" : `${next.days} ${next.days === 1 ? "day" : "days"} left` },
+          el("div", { class: "leaf-digits", "aria-hidden": "true" }, ...digits),
+          el("span", { class: "leaf-unit", "aria-hidden": "true" }, unit)),
+        el("div", { class: "exam-main" },
+          el("p", { class: "exam-kind" }, el("i", { "aria-hidden": "true" }), examSub(next)),
+          el("h3", {}, examName(next)),
+          el("p", { class: "exam-when" }, icon("planner"), dayLine(next)),
+          next.info && el("a", { class: "btn btn-quiet exam-open", href: `#subject=${encodeURIComponent(next.info.id)}` }, "Open this paper"))),
+      rest.length && el("ul", { class: "exam-list", "aria-label": "Exams after this one" }, ...rest.slice(0, 3).map((e) => {
+        const d = App.parseDate(e.date);
+        return el("li", { class: "exam-row", style: tint(e.info) },
+          el("div", { class: "exam-row-date", "aria-hidden": "true" }, el("b", {}, String(d.getDate())), el("span", {}, d.toLocaleDateString("en-IN", { month: "short" }))),
+          el("div", { class: "exam-row-text" }, el("b", {}, examName(e)), el("span", {}, examSub(e))),
+          el("span", { class: "exam-row-when" }, whenText(e.days)));
+      }))
+    ].filter(Boolean));
   }
 
   const focusLog = () => store.get("focus-log", {});
-  function streak() {
-    const log = focusLog();
-    const day = new Date();
-    if (!log[dateKey(day)]) day.setDate(day.getDate() - 1);
-    let count = 0;
-    while (log[dateKey(day)]) { count++; day.setDate(day.getDate() - 1); }
-    return count;
-  }
   const stat = (value, label) => el("div", { class: "stat" }, el("b", {}, value), el("span", {}, label));
 
-  function renderProgress() {
-    const sem = App.semester();
-    const totals = App.papers(sem).filter((p) => p.subject).map((p) => App.progressOf(p.subject))
-      .reduce((sum, p) => ({ count: sum.count + p.count, total: sum.total + p.total }), { count: 0, total: 0 });
-    const ratio = totals.total ? totals.count / totals.total : 0;
-    const missing = unpicked();
-    $("progress").replaceChildren(el("div", { class: "progress-card" },
-      el("div", { class: "ring big", style: `--p:${Math.round(ratio * 100)}`, role: "img", "aria-label": `${Math.round(ratio * 100)}% of syllabus done` },
-        el("span", {}, `${Math.round(ratio * 100)}%`)),
-      el("div", {}, el("p", {}, totals.total ? `${totals.count} of ${totals.total} ${App.course.mine ? "topics" : "units"} done${semesters.length > 1 ? ` in Semester ${sem}` : ""}` : "Add topics to your papers in the Library to track your progress."),
-        el("div", { class: "stats" }, stat(String(focusLog()[dateKey()]?.min || 0), "minutes focused today"), stat(String(streak()), "day streak")),
-        missing.length > 0 && el("button", { type: "button", class: "card-link", "data-fk": "pick-next",
-          onclick: () => App.openPicker(sem, missing[0].slot) }, `Choose ${listOf(missing.map((p) => p.slot))}`))));
-  }
-
-  function renderNotices() {
-    $("noticeBlock").hidden = !App.notices.length;
-    $("notices").replaceChildren(...App.notices.map((n) => el("article", { class: "sticky" },
-      el("h3", {}, n.title), el("p", {}, n.text), n.date && el("time", {}, niceDate(n.date)))));
-  }
-
-  App.views.home = () => {
-    renderSky(); renderToday(); renderShelves(); renderRecents(); renderProgress(); renderNotices();
-    const exams = App.allExams().slice(0, 3);
-    $("homeExams").replaceChildren(exams.length ? el("ul", { class: "tickets" }, exams.map((e) => examTicket(e, false)))
-      : hint("No upcoming exams. Add a date to start a countdown.", "Add a date", "#planner"));
-  };
+  App.views.home = () => { renderSky(); renderExams(); };
 
   /* ---------- Planner ---------- */
   let pickedDay = new Date().getDay() || 1;
@@ -357,67 +323,143 @@
     toast("Date added");
   });
 
-  /* ---------- Focus timer ---------- */
-  const PRESETS = { "25": [25, 5], "50": [50, 10], "90": [90, 15], "15": [15, 3] };
-  const fresh = (preset = "25", mode = "focus", subject = "", goal = "") =>
-    ({ preset, mode, subject, goal, endsAt: null, left: PRESETS[preset][mode === "focus" ? 0 : 1] * 60 });
-  const readTimer = () => { const t = store.get("timer", null); return t && PRESETS[t.preset] ? t : fresh(); };
-  const length = (t) => PRESETS[t.preset][t.mode === "focus" ? 0 : 1] * 60;
-  const remaining = (t) => t.endsAt ? Math.max(0, Math.ceil((t.endsAt - Date.now()) / 1000)) : t.left;
+  /* ---------- Study timer ---------- */
+  // A stopwatch: it counts up while you study. Time is added to each day's total as it passes,
+  // so leaving halfway still counts, and the weekly chart is always up to date.
+  const NEW_TIMER = { subject: "", goal: "", elapsed: 0, startedAt: null, beat: null };
+  const num = (v) => Number.isFinite(v) && v >= 0;
+  const readTimer = () => {
+    const t = store.get("timer", null);
+    if (!t || typeof t !== "object") return { ...NEW_TIMER };
+    return { subject: typeof t.subject === "string" ? t.subject : "", goal: typeof t.goal === "string" ? t.goal : "",
+      elapsed: num(t.elapsed) ? t.elapsed : 0, startedAt: num(t.startedAt) ? t.startedAt : null, beat: num(t.beat) ? t.beat : null };
+  };
+  const elapsedOf = (t, now = Date.now()) => t.elapsed + (t.startedAt ? Math.max(0, (now - t.startedAt) / 1000) : 0);
+  const secondsOf = (day) => !day ? 0 : num(day.sec) ? day.sec : num(day.min) ? day.min * 60 : 0;
+  const todaySeconds = () => secondsOf(focusLog()[dateKey()]);
+  const clockText = (secs) => { const s = Math.min(359999, Math.floor(secs)); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+  // "1h 05m", "25m", "<1m"
+  const lasting = (secs) => {
+    const s = Math.round(secs);
+    if (s <= 0) return "0m";
+    if (s < 60) return "<1m";
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h ? `${h}h ${pad(m)}m` : `${m}m`;
+  };
   const watchers = new Set(); // the focus room follows the same clock
-  const todayLog = () => focusLog()[dateKey()] || { min: 0, sessions: 0 };
+  let lastTick = 0;
 
-  function finishRound(t) {
-    if (t.mode === "focus") {
-      const log = focusLog();
-      const key = dateKey(new Date(t.endsAt));
-      const day = log[key] || { min: 0, sessions: 0 };
-      store.set("focus-log", { ...log, [key]: { min: day.min + PRESETS[t.preset][0], sessions: day.sessions + 1 } });
+  // Adds the time since the last beat to the day it belongs to (a run can cross midnight)
+  function credit(t, now) {
+    if (!t.startedAt || !t.beat || now <= t.beat) return { ...t, beat: t.startedAt ? now : null };
+    const log = { ...focusLog() };
+    let from = t.beat;
+    while (from < now) {
+      const day = new Date(from);
+      const to = Math.min(now, new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime());
+      const secs = (to - from) / 1000, key = dateKey(day), before = log[key] || { min: 0 };
+      const total = secondsOf(before) + secs;
+      const next = { ...before, min: Math.floor(total / 60), sec: Math.round(total * 10) / 10 };
+      if (t.subject) next.subjects = { ...(before.subjects || {}), [t.subject]: Math.round(((before.subjects || {})[t.subject] || 0) * 10 + secs * 10) / 10 };
+      log[key] = next;
+      from = to;
     }
-    store.set("timer", fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject, t.mode === "focus" ? t.goal : ""));
-    const inRoom = App.room?.isOpen;
-    App.room?.roundDone(t);
-    if (!inRoom) toast(t.mode === "focus" ? "Round complete. Take a short break." : "Break over. Ready for the next round?");
-    App.render();
-    paintTimer();
-    if (t.mode === "focus" && !inRoom) App.celebrate($("lobbyTime").offsetParent ? $("lobbyTime") : null);
+    store.set("focus-log", log);
+    return { ...t, beat: now };
+  }
+  // The timer, stopped at "now", with the time so far counted
+  const stopped = (t, now) => ({ ...credit(t, now), elapsed: elapsedOf(t, now), startedAt: null, beat: null });
+  // A timer left running when the page closed comes back paused, with what was counted before it closed
+  function settleOnLoad() {
+    const t = readTimer();
+    if (t.startedAt) store.set("timer", { ...t, elapsed: t.elapsed + Math.max(0, ((t.beat || t.startedAt) - t.startedAt) / 1000), startedAt: null, beat: null });
   }
 
   function paintTimer() {
-    const t = readTimer();
-    if (t.endsAt && Date.now() >= t.endsAt) return finishRound(t);
-    const left = remaining(t);
-    const text = `${pad(Math.floor(left / 60))}:${pad(left % 60)}`;
-    const started = !!t.endsAt || left < length(t);
-    $("lobbyTime").textContent = text;
-    $("lobbyMode").textContent = `${t.mode === "focus" ? "Focus" : "Break"}${started && !t.endsAt ? ", paused" : t.endsAt ? ", running" : " round"}`;
-    const label = t.endsAt ? "Return to focus room" : started ? "Resume in focus room" : t.mode === "focus" ? "Enter focus room" : "Start break";
+    let t = readTimer();
+    const now = Date.now();
+    if (t.startedAt) {
+      if (lastTick && now - lastTick > 120000) { // the phone slept or the tab was frozen: don't count the gap
+        t = { ...t, elapsed: t.elapsed + Math.max(0, ((t.beat || t.startedAt) - t.startedAt) / 1000), startedAt: null, beat: null };
+        store.set("timer", t);
+        toast("Timer paused while you were away");
+      } else if (!t.beat || now - t.beat >= 5000) {
+        t = credit(t, now);
+        store.set("timer", t);
+      }
+    }
+    lastTick = now;
+    const secs = Math.floor(elapsedOf(t, now)), running = !!t.startedAt, text = clockText(secs);
+    lobbyFlip.set(text);
+    $("lobbyClock").setAttribute("aria-label", `${lasting(secs)} on the timer`);
+    $("lobbyMode").textContent = running ? "Counting now" : secs > 0 ? "Paused" : "Ready when you are";
+    const label = running ? "Return to focus room" : secs > 0 ? "Resume in focus room" : "Enter focus room";
     if ($("startLabel").textContent !== label) $("startLabel").textContent = label;
-    $("skipBtn").textContent = t.mode === "focus" ? "Skip to break" : "Skip the break";
-    $("liveDot").hidden = !t.endsAt;
-    document.title = t.endsAt ? `${text} ${t.mode} | ${SITE.name}` : SITE.name;
-    watchers.forEach((fn) => fn(t, left, text));
+    $("resetBtn").disabled = secs === 0 && !running;
+    $("liveDot").hidden = !running;
+    document.title = running ? `${text} | ${SITE.name}` : SITE.name;
+    watchers.forEach((fn) => fn(t, secs, text));
   }
+
+  /* ---------- Your week ---------- */
+  let weekShift = 0; // 0 = this week, -1 = last week ...
+  const WEEK = [1, 2, 3, 4, 5, 6, 0]; // Monday first
+  const short = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 
   function renderStats() {
     const log = focusLog();
-    const week = Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      return { day: DAYS[d.getDay()], full: FULL_DAYS[d.getDay()], min: log[dateKey(d)]?.min || 0, today: i === 6 };
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) + weekShift * 7);
+    const days = WEEK.map((dow, i) => {
+      const d = new Date(monday); d.setDate(monday.getDate() + i);
+      const entry = log[dateKey(d)];
+      return { date: d, day: DAYS[dow], full: FULL_DAYS[dow], secs: secondsOf(entry), subjects: entry?.subjects || {},
+        today: d.getTime() === today.getTime(), future: d.getTime() > today.getTime() };
     });
-    const max = Math.max(60, ...week.map((d) => d.min));
-    const today = todayLog();
-    $("focusStats").replaceChildren(...[
-      el("div", { class: "stats" }, stat(String(today.min), "minutes today"), stat(String(today.sessions), "rounds today"), stat(String(streak()), "day streak")),
-      el("h3", { class: "chart-title" }, "Minutes focused, last 7 days"),
-      el("ul", { class: "chart" }, week.map((d) => el("li", { class: d.today ? "today" : "", tabindex: "0",
-        "aria-label": `${d.full}: ${d.min} minutes`, "data-tip": `${d.min} min` },
-        el("div", { class: "bar-space" }, el("span", { class: "bar-value" }, d.min ? String(d.min) : ""),
-          el("i", { style: `height:${(d.min / max) * 82}%` })),
-        el("small", {}, d.today ? "Today" : d.day)))),
-      !week.some((d) => d.min) && el("p", { class: "chart-empty" }, "Finish a round and your first bar appears here.")
-    ].filter(Boolean));
+    const sunday = days[6].date;
+    const total = days.reduce((sum, d) => sum + d.secs, 0);
+    const counted = days.filter((d) => !d.future).length;
+    const best = days.reduce((top, d) => d.secs > top.secs ? d : top, days[0]);
+    const max = Math.max(3600, ...days.map((d) => d.secs));
+    const title = weekShift === 0 ? "This week" : weekShift === -1 ? "Last week" : `${short(monday)} to ${short(sunday)}`;
+
+    const nav = el("div", { class: "week-nav" },
+      el("button", { type: "button", class: "icon-btn", "aria-label": "Previous week", "data-fk": "week-prev", onclick: () => { weekShift--; renderStats(); } }, icon("left")),
+      el("div", {}, el("b", {}, title), el("span", {}, `${short(monday)} to ${short(sunday)}`)),
+      el("button", { type: "button", class: "icon-btn", "aria-label": "Next week", "data-fk": "week-next", disabled: weekShift >= 0, onclick: () => { weekShift++; renderStats(); } }, icon("right")));
+
+    const numbers = el("div", { class: "stats week-stats" },
+      stat(lasting(total), "studied this week"),
+      stat(lasting(total / Math.max(1, counted)), "a day on average"),
+      stat(best.secs ? `${best.full.slice(0, 3)} ${lasting(best.secs)}` : "None yet", "best day"));
+
+    const chart = el("ul", { class: "chart week-chart" }, days.map((d) => el("li", { class: `${d.today ? "today " : ""}${d.future ? "future" : ""}`, tabindex: "0",
+      "aria-label": `${d.full}: ${d.future ? "not yet" : lasting(d.secs)}`, "data-tip": `${d.full}, ${lasting(d.secs)}` },
+      el("div", { class: "bar-space" },
+        el("span", { class: "bar-value" }, d.secs >= 60 ? lasting(d.secs) : ""),
+        el("i", { style: `height:${d.secs ? Math.max(3, (d.secs / max) * 100) : 0}%` })),
+      el("small", {}, d.today ? "Today" : d.day))));
+
+    // Where the time went, by paper
+    const bySubject = {};
+    days.forEach((d) => Object.entries(d.subjects).forEach(([id, s]) => { bySubject[id] = (bySubject[id] || 0) + s; }));
+    const named = Object.values(bySubject).reduce((a, b) => a + b, 0);
+    const rows = Object.entries(bySubject).filter(([id, s]) => byId.get(id) && s > 0).sort((a, b) => b[1] - a[1]).slice(0, 6)
+      .map(([id, s]) => ({ name: byId.get(id).name, s, style: tint(byId.get(id)) }));
+    if (total - named >= 60) rows.push({ name: "No subject chosen", s: total - named, style: "--c:var(--muted)" });
+    const split = total > 0 ? el("div", { class: "split" }, el("h3", { class: "chart-title" }, "Where the time went"),
+      el("ul", {}, rows.map((r) => el("li", { style: r.style },
+        el("span", { class: "split-name" }, r.name), el("span", { class: "split-time" }, lasting(r.s)),
+        el("i", { class: "split-bar", "aria-hidden": "true" }, el("b", { style: `width:${Math.max(3, (r.s / total) * 100)}%` })))))) : null;
+
+    const table = el("table", { class: "sr-only" }, el("caption", {}, `Study time, ${short(monday)} to ${short(sunday)}`),
+      el("tbody", {}, days.map((d) => el("tr", {}, el("th", { scope: "row" }, d.full), el("td", {}, d.future ? "Not yet" : lasting(d.secs))))));
+
+    $("focusStats").replaceChildren(...[nav, numbers, el("h3", { class: "chart-title" }, "Time studied each day"), chart, table,
+      total === 0 ? el("p", { class: "chart-empty" }, weekShift === 0
+        ? "Time is counted while the timer runs in the focus room. Your first bar appears here."
+        : "No study time was counted in this week.") : null, split].filter(Boolean));
   }
 
   const lobbyClip = $("lobbyVideo");
@@ -454,14 +496,6 @@
 
   App.views.focus = () => {
     const t = readTimer();
-    $("presets").replaceChildren(...Object.entries(PRESETS).map(([id, [f, b]]) =>
-      el("button", { type: "button", "aria-pressed": String(t.preset === id), "data-fk": `preset:${id}`,
-        "aria-label": `${f} minutes of focus, ${b} minute break`,
-        onclick: () => {
-          if (readTimer().endsAt) return toast("Pause or reset the timer first.");
-          store.set("timer", fresh(id, "focus", t.subject, t.goal));
-          App.render();
-        } }, `${f} + ${b}`)));
     $("focusSubject").value = App.mySubjects().some((s) => s.id === t.subject) ? t.subject : "";
     if (document.activeElement !== $("focusGoal")) $("focusGoal").value = t.goal || "";
     $("goalIdeas").replaceChildren(...store.get("tasks", []).filter((x) => !x.done).slice(0, 8).map((x) => el("option", { value: x.text })));
@@ -470,21 +504,26 @@
 
   const change = (next) => { store.set("timer", next); paintTimer(); };
   const timer = {
-    PRESETS, read: readTimer, length, today: todayLog, paint: paintTimer,
+    read: readTimer, today: todaySeconds, paint: paintTimer, text: clockText, lasting,
+    elapsed: () => elapsedOf(readTimer()), get running() { return !!readTimer().startedAt; },
     watch: (fn) => watchers.add(fn),
-    start() { const t = readTimer(); if (!t.endsAt) change({ ...t, endsAt: Date.now() + t.left * 1000 }); else paintTimer(); },
-    pause() { const t = readTimer(); if (t.endsAt) change({ ...t, left: remaining(t), endsAt: null }); },
-    toggle() { if (readTimer().endsAt) timer.pause(); else timer.start(); },
-    reset() { const t = readTimer(); change(fresh(t.preset, t.mode, t.subject, t.goal)); },
-    skip() { const t = readTimer(); change(fresh(t.preset, t.mode === "focus" ? "break" : "focus", t.subject, t.goal)); }
+    start() { const t = readTimer(); if (!t.startedAt) { const now = Date.now(); change({ ...t, startedAt: now, beat: now }); } else paintTimer(); },
+    pause() { const t = readTimer(); if (t.startedAt) change(stopped(t, Date.now())); },
+    toggle() { if (readTimer().startedAt) timer.pause(); else timer.start(); },
+    // Back to 0:00:00. The study time already counted for today stays in your week.
+    reset() {
+      const t = readTimer(), now = Date.now();
+      const done = t.startedAt ? credit(t, now) : t;
+      change({ ...done, elapsed: 0, startedAt: t.startedAt ? now : null, beat: t.startedAt ? now : null });
+    }
   };
-  $("resetBtn").addEventListener("click", () => { timer.reset(); toast("Round reset"); });
-  $("skipBtn").addEventListener("click", timer.skip);
-  $("focusSubject").addEventListener("change", (e) => change({ ...readTimer(), subject: e.target.value }));
+  $("resetBtn").addEventListener("click", () => { timer.reset(); toast("Timer reset. Your study time is saved."); });
+  $("focusSubject").addEventListener("change", (e) => { const t = readTimer(); change(t.startedAt ? { ...credit(t, Date.now()), subject: e.target.value } : { ...t, subject: e.target.value }); });
   $("focusGoal").addEventListener("input", (e) => change({ ...readTimer(), goal: e.target.value }));
 
+  const lobbyFlip = App.flipClock($("lobbyClock"));
   App.classesOn = classesOn;
   App.timer = timer;
-  App.startTimerLoop = () => { paintTimer(); setInterval(paintTimer, 500); };
+  App.startTimerLoop = () => { settleOnLoad(); paintTimer(); setInterval(paintTimer, 500); };
   App.buildScene = buildScene;
 })();
