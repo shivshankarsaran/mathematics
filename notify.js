@@ -126,9 +126,9 @@
     if (!events.length) return null;
     const alarm = (text, related) => ["BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${esc(text)}`,
       `TRIGGER${related ? ";RELATED=END" : ""}:-PT${lead}M`, "END:VALARM"];
-    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MSc Shelf//Reminders//EN", "CALSCALE:GREGORIAN"];
+    const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Adhyayan//Reminders//EN", "CALSCALE:GREGORIAN"];
     for (const e of events) {
-      lines.push("BEGIN:VEVENT", `UID:${e.t.id}@msc-shelf`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(e.from)}`, `DTEND:${stamp(e.to)}`, `SUMMARY:${esc(e.t.text)}`);
+      lines.push("BEGIN:VEVENT", `UID:${e.t.id}@adhyayan`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(e.from)}`, `DTEND:${stamp(e.to)}`, `SUMMARY:${esc(e.t.text)}`);
       if (e.start) lines.push(...alarm(`Starts in ${leadName(lead)}: ${e.t.text}`, false));
       if (e.end && (!e.start || e.end - lead * 60000 > e.start)) lines.push(...alarm(`Ends in ${leadName(lead)}: ${e.t.text}`, true));
       lines.push("END:VEVENT");

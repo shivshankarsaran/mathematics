@@ -58,3 +58,7 @@ Deep hum and Brown noise are made by code (`soundlab.js`).
 ## Visitor counter
 
 The footer number uses the free counting service at <https://abacus.jasoncameron.dev>. It only adds 1 to a number; it stores no names.
+
+## Logo and lettering
+
+The Adhyayan logo (`icons/icon.svg`) and the lowercase "adhyayan" lettering were drawn for this project as plain SVG shapes. They use no font files and no outside artwork.

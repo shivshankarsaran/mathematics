@@ -27,6 +27,7 @@ const App = (() => {
     expand: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
     shrink: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
     flip: '<path d="M20 11a8 8 0 0 0-14.5-3.5M4 4v4h4M4 13a8 8 0 0 0 14.5 3.5M20 20v-4h-4"/>',
+    settings: '<path d="M12.2 2h-.4a2 2 0 0 0-2 2v.2a2 2 0 0 1-1 1.7l-.4.3a2 2 0 0 1-2 0l-.2-.1a2 2 0 0 0-2.7.7l-.2.4a2 2 0 0 0 .7 2.7l.2.1a2 2 0 0 1 1 1.7v.5a2 2 0 0 1-1 1.7l-.2.1a2 2 0 0 0-.7 2.7l.2.4a2 2 0 0 0 2.7.7l.2-.1a2 2 0 0 1 2 0l.4.3a2 2 0 0 1 1 1.7v.2a2 2 0 0 0 2 2h.4a2 2 0 0 0 2-2v-.2a2 2 0 0 1 1-1.7l.4-.3a2 2 0 0 1 2 0l.2.1a2 2 0 0 0 2.7-.7l.2-.4a2 2 0 0 0-.7-2.7l-.2-.1a2 2 0 0 1-1-1.7v-.5a2 2 0 0 1 1-1.7l.2-.1a2 2 0 0 0 .7-2.7l-.2-.4a2 2 0 0 0-2.7-.7l-.2.1a2 2 0 0 1-2 0l-.4-.3a2 2 0 0 1-1-1.7V4a2 2 0 0 0-2-2Z"/><circle cx="12" cy="12" r="3"/>',
     image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17.5 5-4.5 4 3.5 3-2.5 4 3.5"/>',
     sliders: '<path d="M5 4v6m0 4v6M12 4v10m0 4v2M19 4v3m0 4v9M2.8 12h4.4M9.8 16h4.4M16.8 9h4.4"/>',
     sound: '<path d="M4 9.5v5h3.5L13 19V5L7.500 9.500ZM16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>',
@@ -112,6 +113,7 @@ const App = (() => {
         return ["Open the menu of this in-app browser.", `Choose "Open in ${ios ? "Safari" : "Chrome"}".`, "Install the app from there."];
       }
       if (ios) return ["Tap the Share button. In Safari you may need to tap ••• first.", 'Choose "Add to Home Screen".', 'Keep "Open as Web App" on if you see it, then tap Add.'];
+      if (!/Android/i.test(ua)) return ["In Chrome or Edge, click the install icon at the right end of the address bar.", 'Or open the browser menu (⋮) and choose "Install Adhyayan" or "Cast, save and share" then "Install page as app".', "Firefox on a computer cannot install web apps. Use Chrome or Edge."];
       return ["Open the browser menu (⋮ or ☰).", 'Choose "Install app" or "Add to Home screen".', "Confirm to add it."];
     }
   };
@@ -373,7 +375,10 @@ const App = (() => {
     exams: (v) => Array.isArray(v) && v.every((e) => isObject(e) && isText(e.id) && isText(e.title) && isText(e.date)),
     saved: textList,
     recent: textList,
-    "focus-log": (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && Number.isFinite(d.min) && Number.isFinite(d.sessions)),
+    // One entry per day. Older backups have {min, sessions}; newer ones also hold exact seconds and seconds per paper.
+    "focus-log": (v) => isObject(v) && Object.values(v).every((d) => isObject(d) && Number.isFinite(d.min) && d.min >= 0 &&
+      (d.sessions === undefined || Number.isFinite(d.sessions)) && (d.sec === undefined || (Number.isFinite(d.sec) && d.sec >= 0)) &&
+      (d.subjects === undefined || (isObject(d.subjects) && Object.values(d.subjects).every((n) => Number.isFinite(n) && n >= 0)))),
     mytable: (v) => Array.isArray(v) && v.length <= 300 && v.every((x) => isObject(x) && isText(x.id) && isText(x.day) && isText(x.time) && isText(x.title)),
     mycourses: (v) => Array.isArray(v) && v.length <= 50 && v.every((c) => isObject(c) && isText(c.id) && isText(c.name) && isText(c.date ?? "") &&
       Array.isArray(c.papers) && c.papers.length <= 60 && c.papers.every((p) => isObject(p) && isText(p.id) && isText(p.name) && textList(p.units ?? []))),
@@ -383,12 +388,12 @@ const App = (() => {
   };
   // Other files add what they save here, so it is included in backups and checked on restore
   const registerStore = (key, check) => { SHAPES[key] = check; };
-  const backup = () => ({ app: "msc-shelf", version: 1, savedAt: new Date().toISOString(),
+  const backup = () => ({ app: "adhyayan", version: 1, savedAt: new Date().toISOString(),
     data: Object.fromEntries(Object.keys(SHAPES).map((k) => [k, store.get(k, null)]).filter(([, v]) => v !== null)) });
   function restore(text) {
     let file;
     try { file = JSON.parse(text); } catch { return false; }
-    if (file?.app !== "msc-shelf" || !isObject(file.data)) return false;
+    if (!["adhyayan", "msc-shelf"].includes(file?.app) || !isObject(file.data)) return false;
     const good = Object.entries(file.data).filter(([k, v]) => Object.hasOwn(SHAPES, k) && SHAPES[k](v));
     if (!good.some(([k]) => k === "profile")) return false;
     Object.keys(SHAPES).forEach(store.remove);
@@ -531,7 +536,7 @@ const App = (() => {
     const c = rawCourse(id);
     if (!c) return null;
     const index = new Map(c.papers.map((p, i) => [p.id, i]));
-    return { app: "msc-shelf-exam", version: 1,
+    return { app: "adhyayan-exam", version: 1,
       exam: { name: c.name, date: c.date || "", papers: c.papers.map((p) => ({ name: p.name, units: p.units })) },
       resources: resourceList().filter((r) => index.has(r.subject)).map((r) =>
         ({ paper: index.get(r.subject), type: r.type || "", title: r.title, ...(r.link ? { link: r.link } : { note: r.note || "" }) })) };
@@ -540,7 +545,7 @@ const App = (() => {
     let file;
     try { file = JSON.parse(raw); } catch { return null; }
     const e = file?.exam;
-    if (file?.app !== "msc-shelf-exam" || !isObject(e) || !isText(e.name) || !Array.isArray(e.papers)) return null;
+    if (!["adhyayan-exam", "msc-shelf-exam"].includes(file?.app) || !isObject(e) || !isText(e.name) || !Array.isArray(e.papers)) return null;
     if (!e.papers.length || e.papers.length > LIMITS.papers) return null;
     if (!e.papers.every((p) => isObject(p) && isText(p.name) && textList(p.units ?? []))) return null;
     const wanted = (Array.isArray(file.resources) ? file.resources : []).filter((r) => isObject(r) && Number.isInteger(r.paper) &&

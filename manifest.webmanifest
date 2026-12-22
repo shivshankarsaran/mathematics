@@ -1,7 +1,7 @@
 {
-  "name": "MSc Shelf",
-  "short_name": "MSc Shelf",
-  "description": "Choose your exam and papers, add your own notes and links, plan your week and focus.",
+  "name": "Adhyayan",
+  "short_name": "Adhyayan",
+  "description": "Your study companion: papers, notes and links, planner, attendance and a focus room.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
