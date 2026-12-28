@@ -313,6 +313,61 @@ const SoundLab = (() => {
       return { rate: LOW, channels: out };
     },
 
+    // A tanpura: the drone under Indian classical music. Four strings plucked one after another, again and again.
+    // Each string rings for several seconds, and its upper notes swell and fade (the "jawari" shimmer).
+    tanpura() {
+      const S = 24, CYCLE = 6, out = stereo(S, LOW), n = out[0].length;
+      const sa = 146.83; // D, a common tuning for the drone
+      // Pa (the fifth), Sa, Sa, and the low Sa. The two middle strings are a hair apart, so they shimmer together.
+      const strings = [[sa * .75, -.3], [sa, .12], [sa * 1.0025, -.12], [sa * .5, .32]];
+      const ring = 9; // seconds a string keeps sounding
+      for (let cycle = 0; cycle < S / CYCLE; cycle++) {
+        strings.forEach(([hz, at], k) => {
+          const start = cycle * CYCLE + k * 1.45 + (rand() - .5) * .06;
+          const [left, right] = pan(at + (rand() - .5) * .08);
+          const harmonics = Math.floor(Math.min(34, 5200 / hz));
+          const body = Array.from({ length: harmonics }, (_, h) => ({
+            f: hz * (h + 1) * (1 + (rand() - .5) * .0006),
+            a: Math.pow(1 / (h + 1), .8) * (h % 2 ? .8 : 1),
+            peak: .35 + .12 * h + rand() * .25,        // when this note swells
+            width: .35 + .05 * h,
+            life: ring / (1 + .12 * h),
+            phase: rand() * TAU
+          }));
+          const length = Math.round(ring * 1.4 * LOW), from = Math.round(start * LOW);
+          // Each note is a spinning pair (sine and cosine) that is rotated a little for every sample: much cheaper than calling sin()
+          const spin = body.map((h) => ({ s: Math.sin(h.phase), c: Math.cos(h.phase), ds: Math.sin(TAU * h.f / LOW), dc: Math.cos(TAU * h.f / LOW) }));
+          const BLOCK = 32;
+          const loudness = (t, h, b) => b.a * Math.exp(-t / b.life) * (.5 + 1.1 * Math.exp(-((t - b.peak) ** 2) / (2 * b.width * b.width)) * Math.min(1, h / 4));
+          let now = body.map((b, h) => loudness(0, h, b));
+          for (let i = 0; i < length; i += BLOCK) {
+            const t1 = (i + BLOCK) / LOW;
+            const next = body.map((b, h) => loudness(t1, h, b));
+            const steps = Math.min(BLOCK, length - i);
+            for (let j = 0; j < steps; j++) {
+              const t = (i + j) / LOW, mix = j / BLOCK;
+              let v = 0;
+              for (let h = 0; h < body.length; h++) {
+                const r = spin[h];
+                v += r.s * (now[h] + (next[h] - now[h]) * mix);
+                const ns = r.s * r.dc + r.c * r.ds;
+                r.c = r.c * r.dc - r.s * r.ds;
+                r.s = ns;
+              }
+              v *= Math.min(1, t / .012);                       // a soft start, no click
+              v *= Math.min(1, (length - i - j) / (LOW * .5));  // and a soft finish
+              const at = (from + i + j) % n;
+              out[0][at] += v * left; out[1][at] += v * right;
+            }
+            now = next;
+          }
+        });
+      }
+      out.forEach((c) => { const air = brown(), lp = lowpass(300, LOW); bed(c, LOW, () => lp(air()) * .12); });
+      level(out, .1);
+      return { rate: LOW, channels: out };
+    },
+
     brown() {
       const out = stereo(20, LOW);
       out.forEach((c) => { const b = brown(), hp = highpass(24, LOW); bed(c, LOW, () => hp(b())); });
@@ -321,7 +376,7 @@ const SoundLab = (() => {
     }
   };
 
-  const names = { rain: "Rain", thunder: "Thunder", fire: "Fire", waves: "Sea waves", wind: "Wind", crickets: "Night forest", hum: "Deep hum", brown: "Brown noise" };
+  const names = { rain: "Rain", thunder: "Thunder", fire: "Fire", waves: "Sea waves", wind: "Wind", crickets: "Night forest", hum: "Deep hum", brown: "Brown noise", tanpura: "Tanpura" };
   function make(name) {
     seed = 1000 + Object.keys(names).indexOf(name) * 7919;
     return recipes[name]();

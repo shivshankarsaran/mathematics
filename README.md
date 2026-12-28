@@ -8,20 +8,20 @@ can also **pick another exam, make their own exam with their own papers, and add
 links, YouTube videos and notes**. Everything a student adds stays on their device.
 
 ## What students get
-- **First visit:** three short steps: name, the exam they are studying for, and their papers (semester and electives for your MSc course, or their own paper list for an exam they make)
-- **Exams:** switch between exams from Profile > My exams. Add an official exam you listed, make a new one, edit its papers, or import one a friend shared as a file
-- **Own resources:** in the Library, **Add resource** saves a link (Google Drive, YouTube or any web page) or a typed note under any paper. They can edit or delete them. YouTube links play inside the app
+- **First visit:** one short step: their name (plus the extra details you ask for). Courses are chosen later, in the Library
+- **Courses (exams):** only in the **Library**. The **gear** at the top right of the Library opens **My courses** (the same way the gear in Attendance opens its settings) and it stays tucked away until needed. It lists your official exams and the ones a student made as tick boxes. Students can tick or untick **any** course, even all of them, and every ticked course gets its **own rack**. Unticking keeps the student's progress, and an exam they made is only hidden, not deleted. The gear also holds **Make my own exam** and **Import an exam file**
+- **Own resources:** in the Library, **Add resource** saves a link (Google Drive, YouTube or any web page), a typed note or a **PDF from the device** under any paper. They can edit or delete them. YouTube links play inside the app
 - **Own topics:** in an exam they made, students add their own topics to each paper and tick them off, with a progress ring
-- **Home:** one greeting card and the exam countdown, nothing else. The card shows the greeting, their name and a **Start focusing** button, beside an arched window with a small campus scene (sun, clouds or moon and stars, following the time of day). The **Exam countdown** shows the days left to the next exam on a calendar leaf, then the next few exams. Their papers are in the Library
-- **Library:** it opens on a grid of their subjects. They pick a subject first, then see its files, with search, filters, saved files, preview, download, share and a syllabus checklist
-- **Planner:** to-do list, own exam dates, and a weekly timetable. Students can **add their own entries** (study hours, tuition, gym) beside the class timetable, repeat them on several days, edit and remove them
-- **Reminders:** give a to-do a date and a start and/or end time and the app reminds the student about 1 hour before it starts and 1 hour before it ends (they can pick 15 min, 30 min, 1 hour or 2 hours). Optional reminders for classes too
-- **Attendance:** one simple page. A summary says how many classes they can still miss, or must attend, to reach the required percentage. Below it, today's classes each have big **Present** and **Absent** buttons (and a small **Class cancelled** link). A week strip goes back to earlier days, **Mark the rest present** and **No classes today** save taps, and a list shows each subject's percentage. Setting the session start date and the weekly classes is one short first-visit step, and later changes are under **Schedule and dates**. A CSV download is at the bottom
-- **Focus room:** full-screen study timer shown as a flip clock (like the calendar-page clocks, every second flips). It counts study time up and stops when they leave the room. Nine scenes (five real rain, city and snow videos), real recorded sounds you can mix, thunder with lightning. The Focus page shows a weekly chart of study time per day and per subject
+- **Home:** a greeting card and the exam countdown, nothing else. The greeting card has an arch window with the sky (sun, clouds or moon and stars that follow the time of day, with a small campus on the hills), their name, and a round gold **Focus Room** badge: the word FOCUS curves over the top and ROOM under the bottom of a play button. Tapping it opens the focus room. The **Exam countdown** is a card shaped like an ID card. The front shows the first exam (big days-left tiles, the paper's name and date, and an **Open this paper** link) with a small strip at the bottom for the **next** exam. Tap the card, or **All dates**, to turn it over: the back lists every coming exam (of every course they follow), with **Add a date** and a bin on the ones they added. On a laptop, desktop or tablet both cards have a fixed size (about 860 x 470 and 572 x 420 on a wide screen, smaller on a small laptop), so the cards and the footer fit one screen; a long list scrolls inside the back of the card. The top-right round button, on every screen size, is the student's **profile** (photo or initials) and opens the Profile page. There are only three tabs: Home, Library and Attendance
+- **Library:** a quiet reading room. Floating oak shelves on a warm wall (a lamp-lit dark room at night), one rack for each ticked course, muted book spines with the title running down them and a thin progress line. Each rack has its own semester switch. Electives not chosen yet are empty slots on the shelf: tap one to choose. Opening a book shows its files, with type filters, a **Sort** button (Type, Name A to Z, Name Z to A, Recently added), starred files, preview, download, share and a syllabus checklist. There is no search bar
+- **Add topic:** on a paper's page the card has **Add resource** and **Add topic**. (On a paper a student made, the card already has its own **Add a topic** box, so the extra button is left out.) **Add topic** lets students pick the topic they are on right now from the syllabus (or type their own). It is remembered per paper and shows as a bookmark on the book. **Finished it** ticks the unit. On a paper a student made, a new topic is added to its topic list too
+- **Add resource:** a PDF or a link. **Upload PDF** saves one or several PDFs on that device, up to 100 MB each. **Add link** takes Google Drive, YouTube or any web page. PDFs appear in the paper's list with Open, Save a copy, rename, star and delete. They live in the browser's own file storage (IndexedDB), so they work offline, but they are **not** part of backups or shared links, and clearing the browser's data removes them
+- **Attendance:** one modern page. A dark summary card has a **gauge** (a 270 degree arc with a notch at the percentage the college needs), the plain sentence "You can miss N more classes" or "Attend the next N", the totals (attended, missed, cancelled) and the "Your college needs __ %" box. On a wide screen it also lists the subjects that need attention. Below, **Today** is a timeline of classes, each with a **Present / Absent / Cancelled** switch. A week strip goes back to earlier days; **Mark the rest present** and **Holiday** save taps. **Subject by subject** is a clean list with a percentage, a bar with the college's line marked, and a short "Can miss 3" or "Attend the next 5" label. Setting the session start date and the weekly classes is one short first-visit step, and later changes are under the **gear** at the top right. A CSV download is at the bottom
+- **Focus room:** full-screen study timer shown as a flip clock. The first time it opens it asks **how long they will study** (quick choices from 30 minutes to 3 hours, or hours and minutes of their own, or **No target**). A ring around the clock then fills as they study, like a real clock: a bright dot goes once around every minute, a gold line shows how much of the target is done, and the text under the clock says how much is left. The **Target** button under the clock changes it any time. A soft bell rings when the target is reached, and the ring turns gold. It counts study time up and stops when they leave the room. **Resume** continues where it stopped, **Restart** starts again from 0:00:00 (the study time already counted stays counted). Four scenes, each made for one kind of work: **Rainy window** (study: lo-fi chords and soft rain), **Deep space** (deep focus: a slow drone), **Zen garden** (calm: a bansuri over a tanpura, with a stream) and **Snowy cabin** (reading: soft piano and a quiet fireplace). There is no Focus tab: the room opens from the round **Focus Room** badge on Home, and scenes, sound, Restart and the rest are changed inside the room. Study time is still counted and saved
 - **Footer:** a marigold garland over a lit diya, "By Shiv" (change the name with `author` in `data.js`), the app name and a total visitors counter
-- **Profile:** a student card on a lanyard that flips to show their study numbers, in four colours (Neela, Genda, Mor, Gulabi), with a Hindi greeting. It is for the student only and says it is not an official ID. They can also change name, semester or electives, manage "My exams", and save and restore a backup
-- **Page looks:** every page has its own soft backdrop named after what it is (a dotted notebook page with a warm glow for Home, parchment for Library, squared paper for Planner, ruled lines for Attendance, a night sky for Focus, a jaali lattice for Profile)
-- **App features:** install to home screen (a labelled **Install** button in the top bar on phones, plus a permanent "Use it like an app" card in Profile), offline use, and a theme that switches to dark by itself in the evening
+- **Profile:** opened from the round button at the top right. A student card on a lanyard, in four colours (Neela, Genda, Mor, Gulabi), with a Hindi greeting (Namaste, in Poppins). The front has their photo, name, a roll number, the session, their **IP address**, the country (India) and the generation (Gen-Z). The roll number is `ADH-XXXX-XXXX`, a random number made once on that device and kept there (a browser cannot read a real hardware address; it is not part of backups, and a new device gets a new number). The IP address is looked up when the card is shown, by asking the free service <https://api64.ipify.org> (the only outside request the app makes besides the visitor counter, the Google fonts and the optional Google Drive links). It is shown only on that student's own card and is kept on their device, never sent to you. Offline it says "Not available offline". **Add photo** crops the picture square, keeps it on the device and puts it on the card and on the top-right button; **Remove** takes it off. The back of the card shows their attendance: the overall percentage and each subject's percentage (a subject under the college's line is red). They can also change their name and theme and save and restore a backup (the photo is in the backup)
+- **Page looks:** every page has its own soft backdrop named after what it is (a dotted notebook page with a warm glow for Home, a quiet wall of bookshelves for Library, ruled lines for Attendance, a night sky for Focus, a jaali lattice for Profile)
+- **App features:** install to home screen (a labelled **Install** button in the top bar on phones, and an Install button in the sidebar on a computer), offline use that sets itself up, and a theme that is **Auto** by default (dark from 7 pm to 6 am)
 
 The subjects, files, classes and dates that come with it are **samples**. Replace them with yours.
 
@@ -29,17 +29,17 @@ The subjects, files, classes and dates that come with it are **samples**. Replac
 
 ## The focus room
 
-Press **Start focusing** on the home page, or **Enter focus room** on the Focus page.
+Tap the round **Focus Room** badge on the home page. The room opens at once. The first time, it asks how long they will study and starts the timer when they choose.
 
 - **Computer:** opens full screen. Keys: Space (start or pause), M (mute), F (full screen), S (scenes), A (sound), left and right arrows (change scene), Esc (close).
 - **Android phone:** opens full screen in landscape.
 - **iPhone:** Safari does not let a website go full screen or lock rotation, so the room turns itself sideways. Added to the Home Screen, it has no browser bars. The flip button turns it the other way.
-- **Scenes** (open the drawer with **Scenes**): Neon rain, Skyline rain, Autumn porch, Zen garden and Snowy cabin are real video loops. Campfire, Sunset sea, Northern lights and Deep space are drawn live by code (`scenes.js`). You can also **dim** any scene.
-- **Sounds** (**Sound** in the drawer): rain on glass, roof and leaves, thunder, campfire, fireplace, ocean, wind, crickets, birds, stream, café murmur, deep hum and brown noise. Each scene starts with a good mix; add or remove sounds and change levels. The mix is remembered per scene. In the rain scenes, thunder rolls in now and then, a moment after a lightning flash (switched off for people who ask their device for reduced motion).
-- **Timer:** a flip clock that counts up while they study. **Leaving the room stops it** and saves the time. Closing the app or putting the phone to sleep also stops it, and that gap is not counted.
+- **Scenes** (open the drawer with **Scenes**): four large cards, each with a picture, what it is for and the sound that goes with it. **Rainy window** (study) and **Snowy cabin** (reading) and **Zen garden** (calm) are real video loops. **Deep space** (deep focus) is drawn live by code (`scenes.js`). You can also **dim** any scene. A scene a student picked in an older version that no longer exists falls back to Rainy window.
+- **Sounds** (**Sound** in the drawer): three parts. **Music** is one soft track at a time: Soft piano, Lo-fi chords, Warm pad, Singing bowls, Bansuri (flute over a tanpura), Kalimba and Space drone, or No music. **Ambience** is quiet nature recordings (rain on glass, fireplace, ocean, wind, crickets, birds, a stream, distant thunder, brown noise) that students can add, remove and mix. Each scene starts with a mix made for it, remembered per scene. **8D sound** makes the sound slowly travel in a circle around the head (slow, medium or fast). It works only with headphones, and uses the browser's built-in 3D audio (a panner with a head model), so nothing is downloaded. The seven music tracks were made for this app by computer (see `CREDITS.md`); each is about 80 seconds and repeats without a gap. The recordings are softened a little so nothing hisses. Choosing an older saved mix that uses a sound which no longer exists simply returns to the scene's own mix.
+- **Timer:** a flip clock that counts up while they study, inside the target ring. **Leaving the room stops it** and saves the time. Closing the app or putting the phone to sleep also stops it, and that gap is not counted. The target is remembered on that device, and is part of a backup.
 - **On a phone:** the room shows one small settings button. Tapping it opens the controls (Reset, Play or Pause, Scenes, Sound, Mute, Window, Flip, Leave). The controls tuck away after a few seconds, then the button itself fades after 2 seconds, and a touch brings it back.
 
-If they open the room and leave it running, only the time before leaving counts. Videos use more battery and data than the drawn scenes; switch **Moving background** off in the drawer if needed. Sounds you have already played work offline afterwards. For the videos and all sounds, Profile has **Save sounds and videos** (about 15 MB, Wi-Fi is best): after that the whole room works without internet. Without it, offline the room shows its pictures and plays its built-in sounds.
+If they open the room and leave it running, only the time before leaving counts. Videos use more battery and data than the drawn scenes; switch **Moving background** off in the drawer if needed. Sounds you have already played work offline afterwards. For the videos and all sounds, Profile has **Save sounds and videos** (about 16 MB, Wi-Fi is best): after that the whole room works without internet. Without it, offline the room shows its pictures and plays its built-in sounds.
 
 Video and sound credits are in `CREDITS.md`. Keep that file in the repository.
 
@@ -105,7 +105,7 @@ const COURSES = [
 - To give an exam its papers, add `course: "net"` to each paper in `SUBJECTS`. Papers without `course` belong to the first course.
 - An exam with no semesters needs no `semester` field. Students then see a plain list of papers.
 - `NOTICES` and `EXAMS` entries can also have `course: "net"` so they only show in that exam.
-- Students can **add or remove** your official exams under Profile > My exams. Your first course is not forced on anyone.
+- Students tick the exams they study in the **Library** (several at once, one rack each). Everyone starts with your first course ticked, and any course can be unticked.
 - Keep each `id` the same once students use it. Their progress is saved under it.
 
 ### Core papers and electives
@@ -138,8 +138,8 @@ const SUBJECTS = [
 
 | List | What to put in it |
 |---|---|
-| `SITE` | App name, your name, college. Set `demo: false` when your content is in. `counter: false` hides the visitor counter |
-| `FILES` | Single files you want searchable. `subject` is the paper's `id` |
+| `SITE` | App name, your name, college. `counter: false` hides the visitor counter |
+| `FILES` | Single files you want listed. `subject` is the paper's `id` |
 | `TIMETABLE` | Weekly classes. Students see only their own papers, plus anything they add themselves |
 | `EXAMS` | Exam dates. Leave out `subject` for a date everyone should see |
 | `NOTICES` | Short messages |
@@ -160,16 +160,17 @@ until you add `ELECTIVE_SLOTS` and a `slot` on each elective.
 
 The key is visible to anyone, so do not skip step 4. Subfolders named Notes, PYQ,
 Assignments, Lab / Practicals or Syllabus become the file type automatically.
-Without a key, a paper with only a folder link shows that folder, but search cannot look inside it.
+Without a key, a paper with only a folder link shows that folder, but the app cannot list the files inside it.
+
+**Saved file names:** every file a student saves gets `SITE.downloadSuffix` (set to `-SHIv`) added before its extension, so `Unit notes.pdf` is saved as `Unit notes-SHIv.pdf`. Set it to `""` to turn it off. PDFs a student uploaded are always renamed. A file in Google Drive can only be renamed if `SITE.apiKey` is set (the page then fetches the file itself; Google Docs, Sheets and Slides are saved as PDF, XLSX and PDF). Without a key Google sends the file with its own name, and nothing can change that from a web page.
 
 ---
 
 ## 3. Where students' data is kept
 
-The profile, exams and papers they made, their own links and notes, electives, syllabus ticks, tasks (with times), reminder
-settings, attendance schedule and marks, exam dates, their own timetable entries, saved and recent files, study time and theme are saved **in the browser on that device**.
+The profile, exams and papers they made, their own links and notes, electives, syllabus ticks, the topic they are on, attendance schedule and marks, exam dates, saved and recent files, study time and theme are saved **in the browser on that device**. PDFs a student uploads are kept in the same browser's file storage.
 Their own resources are never uploaded, so you cannot see them and other students cannot either.
-A student can share an exam they made (with its links and notes) from **Profile > My exams > Edit papers > Share file**.
+A student can share an exam they made (with its links and notes) from **Library > the rack of that exam > Edit papers > Share file**.
 Browsers keep about 5 MB per site, which is thousands of links and many pages of notes. Files themselves can't be added, only links:
 students should upload a file to their own Google Drive and paste its link. There is no account or
 database, and you cannot see any of it. The one exception is the sign-up details you can choose to receive
@@ -193,7 +194,7 @@ would share the same saved data. Separate them in `core.js` before doing that.
 
 ### Light and dark theme
 
-Out of the box the theme is **Auto**: light from 6 am to 7 pm, dark from 7 pm to 6 am, switching by itself even while the app is open. It follows the clock, not the phone's own setting. The moon and sun button in the top bar picks Light or Dark by hand and remembers it. **Profile > Theme** has Auto, Light and Dark, and Auto goes back to day and night. The saved choice lives under `shelf-theme` (no value means Auto). To change the hours, edit the two places that say `h >= 19 || h < 6`: the script at the top of `index.html` and `byClock` in `app.js`.
+Out of the box the theme is **Auto**: light from 6 am to 7 pm, dark from 7 pm to 6 am, switching by itself even while the app is open. It follows the clock, not the phone's own setting. On a computer or tablet the **Theme** button in the sidebar goes Auto, Light, Dark and back to Auto, and remembers the choice. On a phone there is no theme button in the top bar (that spot is the profile button), so the theme is changed under **Profile > Theme**. (Light or Dark saved by an older version is cleared once, so everyone starts on Auto.) **Profile > Theme** has Auto, Light and Dark, and Auto goes back to day and night. The saved choice lives under `shelf-theme` (no value means Auto). To change the hours, edit the two places that say `h >= 19 || h < 6`: the script at the top of `index.html` and `byClock` in `app.js`.
 
 ---
 
@@ -205,37 +206,24 @@ Out of the box the theme is **Auto**: light from 6 am to 7 pm, dark from 7 pm to
 | iPhone / iPad | Apple does not let a website button install. The app shows the Share > Add to Home Screen steps. |
 | Inside Instagram, Facebook etc. | The banner asks to open the page in the real browser first. |
 
-"Not now" hides the banner for 7 days. The **Install** button in the top bar (phones) and the **Use it like an app** card in Profile (every device) stay available. When the browser does not offer a one-tap install, the card shows the exact steps for that device, including Chrome or Edge on a computer. Firefox on a computer cannot install web apps.
+"Not now" hides the banner for 7 days. The **Install** button in the top bar (phones) and in the sidebar (computers) stay available. When the browser does not offer a one-tap install, the banner shows the exact steps for that device, including Chrome or Edge on a computer. Firefox on a computer cannot install web apps.
 
 ### Working without internet
 
 - The app, every page, the icons, fonts and scene pictures are saved on the first visit (it needs internet once). After that it opens offline.
-- Everything the student typed is stored on the phone, so papers, planner, attendance, notes, timer and profile work offline.
-- Profile > **Use it like an app** shows what is saved and has a **Save sounds and videos** button for the focus room (12 sounds, 5 videos, about 15 MB). It also has a Remove button.
+- Everything the student typed is stored on the phone, so papers, attendance, notes, uploaded PDFs, timer and profile work offline.
+- The focus room's 15 sounds and 3 scene videos (about 16 MB) save themselves in the background a few seconds after the app first opens with internet, one file at a time. There is nothing to tap. It is skipped when the browser's Data Saver is on, and it carries on at the next visit if it was cut short.
 - These need internet: Google Drive files, the visitor counter and sending a sign-up (it is sent the next time they are online). Outside links show a short "you are offline" message instead of failing.
 - `sw.js` keeps two caches: `adhyayan:<folder>:vN` (the app, replaced on every update) and `adhyayan-media:<folder>` (sounds and videos, kept across updates). Files are fetched fresh whenever there is internet and the saved copy is only the fallback, so updates reach phones by themselves; raise the `v18` in `const CACHE` of `sw.js` only when you add or remove files, to clear old copies.
 
 ---
 
-## Reminders and attendance
+## Attendance
 
-**How reminders work.** A website has no server to wake a phone, so the app checks the clock itself every 15 seconds.
-It shows a card inside the app and, if the student allowed notifications and the app is in another tab or app, a system
-notification too. What this means in practice:
-
-| Situation | Result |
-|---|---|
-| App open, or open in the background | Reminders arrive on time |
-| App was closed and is opened later | Reminders that were missed, for events not over yet, show once on opening |
-| App fully closed or phone off | Nothing can arrive. The Planner has **Add to-dos to my calendar**, which saves a `.ics` file. Calendar apps remind on their own. Apple Calendar and Outlook use the built-in alarms. Google Calendar may ignore them and use its own default |
-| iPhone / iPad | Add the app to the Home Screen first (iOS 16.4 or newer) before notifications can be allowed |
-| A to-do that lasts less than the reminder time | Only the start reminder is sent. An end reminder would arrive before it begins |
-| Saving a to-do when its reminder time has already passed | No instant alert. The next reminder still comes |
-
-**Attendance.** Everything is stored on the device. The session start date decides where attendance begins: earlier days don't show up on the page, and the catch-up reminder only looks back to that day. The end date is optional; after it, days are left out the same way. Marks outside the dates are kept, just not counted, so changing a date back brings them back. The weekly schedule has one entry per class per weekday. A day that
-differs gets its own list (or is marked a holiday) without touching the weekly schedule. Cancelled classes and holidays
+**Attendance.** Everything is stored on the device. The session start date decides where attendance begins: earlier days don't show up on the page, and the catch-up reminder only looks back to that day. The end date is optional; after it, days are left out the same way. Marks outside the dates are kept, just not counted, so changing a date back brings them back. The weekly schedule has one entry per class per weekday. A day can be marked a
+**Holiday** with one tap (and undone) without touching the weekly schedule. Cancelled classes and holidays
 are not counted. Changing the weekly schedule never changes days that were already marked. The student's class timetable
-(and their own timetable entries) can be imported into the schedule with one tap. Schedule, marks and the required
+can be imported into the schedule with one tap. Schedule, marks and the required
 percentage are included in **Profile > Save backup**.
 
 ---
@@ -277,13 +265,14 @@ Students must tick a box saying they agree to share these details with you befor
 ## Sharing a paper or file with someone
 Open any paper or file in **Library** and press **Share**. The link it copies opens that exact paper or file for the other person,
 **without asking them to make a profile first**. A bar at the top tells them they can make a profile later to keep their own papers,
-planner and progress. If they open another part of the app, they are asked to set up a profile, and **Not now** takes them back to what was shared.
+attendance and progress. If they open another part of the app, they are asked to set up a profile, and **Not now** takes them back to what was shared.
 Links work for files you listed in `data.js`; a file with no Drive or web link in it has nothing to open. Some web pages refuse to appear inside another site,
 and for those the viewer shows an **Open** button to tap.
 
 ## Logo, lettering and app name
-- The logo is `icons/icon.svg`: a little sailboat on a moonlit night lake, its mast topped with an engraved fountain-pen nib shaped like the flame of a diya, glowing moon-cream and lavender to match the night colours (gold ring and silver section below it), with a big faded S sitting behind the boat. The PNG files in `icons/` are made from it at the same sizes:
-  `icon-192`, `icon-512`, `icon-maskable-512`, `apple-touch-icon` and `favicon-32` (the browser-tab icon leaves the S out so it stays clear at that size).
+- The logo is `icons/icon.svg`: a little white sailboat on a night lake, with a glowing clay diya lit on top of its mast, and its light on the water below. The PNG files in `icons/` are made from it at the same sizes:
+  `icon-192`, `icon-512`, `icon-maskable-512` (full-bleed for Android), `apple-touch-icon` and `favicon-32`. `screen-phone.png` and `screen-wide.png` are the pictures shown in the browser's install sheet.
+- **Every time the site or app opens**, and whenever you tap the logo (sidebar or top bar), a full-screen night river plays: a boat with a diya on its mast crosses between floating diyas while the name is written out. It ends by itself after about six seconds, or on a tap, Enter, Space or Esc (there is no Skip button), and the app is on Home underneath. Dialogs that would open at the same moment (the welcome form, a shared file) wait until the boat has gone. With "reduce motion" on, the boat rests and it closes after two seconds. The drawing lives in `sail.js` and `sail.css`
 - The lowercase "adhyayan" lettering is a drawing built into `index.html` (the `id="wordmark"` shape), so it looks the same on every phone and needs no font download.
   If you rename the app, change `SITE.name` in `data.js` (used for the install window, titles and screen readers), `manifest.webmanifest`, and the
   `<title>` and `apple-mobile-web-app-title` lines in `index.html`, and replace that drawing.
@@ -298,13 +287,15 @@ and for those the viewer shows an **Open** button to tap.
 | room.js, room.css | The focus room |
 | scenes.js, scenes/ | Drawn scenes, video loops (`.mp4`) and preview pictures (`.jpg`) |
 | sounds/ | Recorded background sounds (`.m4a`) |
-| soundlab.js | Made-by-code sounds: deep hum, brown noise, and a backup if a recording can't load |
+| soundlab.js | Made-by-code sounds: brown noise, and a backup for a recording that can't load |
 | counter.js | Total visitors counter |
 | CREDITS.md | Who made the videos and sounds |
-| exams.js | Switching exams, making and editing a student's own exam |
-| notify.js | To-do reminders, system notifications, calendar file |
-| attendance.js, attendance.css | Attendance: today, the week strip, subject by subject, schedule and dates |
-| flip.js | The flip clock used in the focus room and on the Focus page |
+| exams.js | Making, editing and importing a student's own exam |
+| library.css | The Library look: the course tick boxes, racks, shelves and book spines |
+| files.js | PDFs students upload (kept in the browser's file storage) |
+| sail.js, sail.css | The full-screen boat animation: on every open, and when the logo is tapped |
+| attendance.js, attendance.css | Attendance: the gauge, today's timeline, the week strip, subject by subject, schedule and dates |
+| flip.js | The flip clock used in the focus room |
 | profile.css | The student card and profile look |
 | register.js | Sends a new student's details to your form (only if you turn it on) |
 | core.js, library.js, companion.js, profile.js, app.js | How the app works |
@@ -329,4 +320,4 @@ A public repository and website mean anyone can read `data.js`, including your D
 Anyone who has a link can open that file. Share only material you are allowed to share,
 and keep personal documents out of those folders.
 
-The repository is about 17 MB because of the focus room videos and sounds. GitHub allows this easily, but uploads in the browser can take a minute.
+The repository is about 18 MB because of the focus room videos and sounds. GitHub allows this easily, but uploads in the browser can take a minute.

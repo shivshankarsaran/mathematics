@@ -2,7 +2,7 @@
 "use strict";
 (() => {
   const { $, icon, byId } = App;
-  const VIEWS = ["home", "library", "planner", "attendance", "focus", "profile"];
+  const VIEWS = ["home", "library", "attendance", "profile"];
   let view = null;
 
   const hashText = () => {
@@ -33,12 +33,12 @@
         return "library";
       }
       const { subject, item } = target;
-      // A link to a paper of another exam opens that exam first
-      if (subject.course !== App.courseId) {
-        if (!App.profile()) App.lookAt(subject.course); // just looking: nothing is added to anyone's exams
+      // A link to a paper of an exam you don't follow yet adds that exam to your courses
+      if (!App.follows(subject.course)) {
+        if (!App.profile()) App.lookAt(subject.course); // just looking: nothing is added to anyone's courses
         else if (App.setCourse(subject.course)) {
           App.library.reset();
-          App.toast(`Switched to ${App.course.name}`);
+          App.toast(`${App.course.name} added to your courses`);
         }
       }
       if (!App.profile()) App.guestHash = location.hash;
@@ -47,6 +47,7 @@
       return "library";
     }
     if (hash === "library") App.library.setSubject(null);
+    if (hash === "planner" || hash === "focus") history.replaceState(null, "", "#home"); // the Planner and Focus pages are gone: the focus room opens from the Home card
     return VIEWS.includes(hash) ? hash : "home";
   }
 
@@ -69,13 +70,14 @@
     const key = document.activeElement?.dataset?.fk;
     fillSubjectSelects();
     App.views[view]?.();
+    App.paintAvatar?.();
     if (key && !$("viewer").open) document.querySelector(`[data-view="${view}"] [data-fk="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
   };
 
   // Subject drop-downs list only your own papers
   function fillSubjectSelects() {
     const mine = App.mySubjects();
-    const signature = `${App.semester()}:${mine.map((s) => s.id).join()}`;
+    const signature = mine.map((s) => s.id).join();
     document.querySelectorAll("[data-subjects]").forEach((select) => {
       if (select.dataset.signature === signature) return;
       const value = select.value;
@@ -93,7 +95,6 @@
       document.querySelectorAll("[data-view]").forEach((s) => (s.hidden = s.dataset.view !== view));
       document.querySelectorAll("[data-tab]").forEach((a) =>
         a.dataset.tab === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
-      $("demoNote").hidden = !SITE.demo || view !== "home";
       App.render();
       if (changed) window.scrollTo({ top: 0, behavior: "instant" });
       App.afterShow?.();
@@ -111,13 +112,20 @@
   });
 
   /* ---------- Theme ---------- */
-  // "Auto" (no saved choice) is dark from 7 pm to 6 am and light the rest of the day.
-  // Choosing Light or Dark yourself is remembered until you pick Auto again.
+  // Auto is the default: dark from 7 pm to 6 am, light the rest of the day.
+  // Light or Dark stays only if you pick it yourself (button at the top, or Profile).
+  // Choices saved by earlier versions are cleared once (see the script in index.html), so everyone starts on Auto.
   const saved = () => { try { const t = localStorage.getItem("shelf-theme"); return t === "light" || t === "dark" ? t : "auto"; } catch { return "auto"; } };
   const byClock = () => { const h = new Date().getHours(); return h >= 19 || h < 6 ? "dark" : "light"; };
   const isDark = () => document.documentElement.dataset.theme === "dark";
+  const MODE_NAME = { auto: "Auto", light: "Light", dark: "Dark" };
   function paintTheme() {
-    document.querySelectorAll(".theme-icon").forEach((n) => n.replaceChildren(icon(isDark() ? "sun" : "moon")));
+    const mode = saved();
+    document.querySelectorAll(".theme-icon").forEach((n) => n.replaceChildren(icon(mode === "auto" ? "auto" : mode === "dark" ? "moon" : "sun")));
+    document.querySelectorAll("[data-theme-toggle]").forEach((b) => {
+      b.setAttribute("aria-label", `Theme: ${MODE_NAME[mode]}. Tap to change`);
+      b.title = `Theme: ${MODE_NAME[mode]}`;
+    });
     document.querySelector('meta[name="theme-color"]').content = isDark() ? "#0d0e24" : "#eef0fc";
   }
   function applyTheme() {
@@ -132,9 +140,11 @@
       applyTheme();
     }
   };
+  // The button at the top goes Auto, Light, Dark, then back to Auto
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => button.addEventListener("click", () => {
-    App.theme.set(isDark() ? "light" : "dark");
-    App.toast(`${isDark() ? "Dark" : "Light"} theme on. Profile has an Auto setting for day and night.`);
+    const next = { auto: "light", light: "dark", dark: "auto" }[saved()];
+    App.theme.set(next);
+    App.toast(next === "auto" ? "Theme: Auto. Dark from 7 pm to 6 am, light by day." : `Theme: ${MODE_NAME[next]}, until you change it.`);
     if (view === "profile") App.render();
   }));
   setInterval(applyTheme, 60000); // dusk and dawn arrive while the app is open
@@ -146,14 +156,6 @@
   $("footerBy").textContent = (typeof SITE.author === "string" && SITE.author.trim()) || "Shiv";
   const main = App.parseDrive(SITE.mainFolder);
   if (main) { $("mainFolder").href = main.open; $("mainFolder").hidden = false; }
-
-  document.addEventListener("keydown", (e) => {
-    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
-    if (e.key === "/" && !typing && !App.room.isOpen && !document.querySelector("dialog[open]")) {
-      e.preventDefault();
-      App.library.focusSearch();
-    }
-  });
 
   // Gentle depth effect on the sky when using a mouse
   $("sky").addEventListener("pointermove", (e) => {

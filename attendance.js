@@ -98,8 +98,13 @@
   const mondayOf = (key) => addDays(parseDate(key), -((parseDate(key).getDay() + 6) % 7));
 
   App.views.attendance = () => {
-    $("attBody").replaceChildren(state.sec === "setup" ? setupView() : homeView());
+    const settings = state.sec === "setup";
+    $("attSettings").setAttribute("aria-pressed", String(settings));
+    $("attSettings").title = settings ? "Close settings" : "Settings";
+    $("attBody").replaceChildren(settings ? setupView() : homeView());
   };
+  // The gear is always there: change the session dates and the weekly timetable whenever you like
+  $("attSettings").addEventListener("click", () => go(state.sec === "setup" ? "home" : "setup"));
 
   /* ---------- Numbers ---------- */
   // Days outside the session never count
@@ -160,7 +165,7 @@
   function homeView() {
     const fresh = !week().length && !Object.keys(days()).length && !Object.keys(marks()).length;
     if (fresh) return setupCard();
-    return el("div", { class: "att-page" }, summaryCard(), dayCard(), subjectsCard(), footerRow());
+    return el("div", { class: "att-page" }, summaryCard(), el("div", { class: "att-cols" }, dayCard(), subjectsCard()), footerRow());
   }
 
   // First visit: two plain steps
@@ -184,19 +189,41 @@
               el("button", { type: "button", class: canImport ? "btn btn-quiet" : "btn btn-solid", "data-fk": "att-add-first", onclick: () => go("setup") }, icon("plus"), "Add classes myself"))))));
   }
 
+  // The gauge: a 270 degree arc that fills with your attendance, and a notch where your college's line is
+  const polar = (r, deg) => [100 + r * Math.cos(deg * Math.PI / 180), 100 + r * Math.sin(deg * Math.PI / 180)].map((n) => n.toFixed(2));
+  function gauge(pct, target, held) {
+    const R = 74, from = 135, to = 405;
+    const [x0, y0] = polar(R, from), [x1, y1] = polar(R, to);
+    const arc = `M${x0} ${y0}A${R} ${R} 0 1 1 ${x1} ${y1}`;
+    const at = from + 270 * target / 100;
+    const [gx0, gy0] = polar(R - 13, at), [gx1, gy1] = polar(R + 13, at);
+    const ticks = Array.from({ length: 21 }, (_, i) => {
+      const a = from + 270 * i / 20, [ax, ay] = polar(R + 17, a), [bx, by] = polar(R + (i % 5 === 0 ? 24 : 21), a);
+      return `<path d="M${ax} ${ay}L${bx} ${by}"/>`;
+    }).join("");
+    return `<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false"><g class="g-ticks">${ticks}</g><path class="g-track" d="${arc}" pathLength="100"/>` +
+      `${held ? `<path class="g-fill" d="${arc}" pathLength="100" stroke-dasharray="${Math.max(.8, Math.min(100, pct)).toFixed(2)} 100"/>` : ""}` +
+      `<path class="g-goal" d="M${gx0} ${gy0}L${gx1} ${gy1}"/></svg>`;
+  }
+
   function summaryCard() {
     const target = goal();
     const { all } = tally();
     const total = standing(all.present, all.held, target);
     const pct = all.held ? (all.present * 100) / all.held : 0;
     const s = session();
+    const art = el("div", { class: "att-gauge-art" });
+    art.innerHTML = gauge(pct, target, all.held);
     return el("section", { class: `att-hero tone-${total.tone}`, "aria-labelledby": "attHead" },
-      el("div", { class: "att-ring", style: `--p:${Math.min(100, pct)}`, role: "img", "aria-label": all.held ? `${fmt(pct)} percent attendance` : "No attendance yet" },
-        el("b", {}, all.held ? `${Math.round(pct)}%` : "0%")),
+      el("div", { class: "att-gauge", role: "img", "aria-label": all.held ? `${fmt(pct)} percent attendance. Your college needs ${target} percent.` : "No attendance yet" },
+        art,
+        el("div", { class: "att-gauge-num" }, el("b", {}, all.held ? String(Math.round(pct)) : "0", el("small", {}, "%")), el("span", {}, all.held ? "attended" : "no classes yet"))),
       el("div", { class: "att-say" },
+        el("span", { class: "att-status" }, total.label),
         el("h2", { id: "attHead" }, total.head),
-        el("p", {}, total.text),
-        all.held > 0 && el("p", { class: "att-small" }, `${all.present} attended out of ${all.held} classes${all.cancelled ? `, ${all.cancelled} cancelled` : ""}.`),
+        el("p", { class: "att-text" }, total.text),
+        el("dl", { class: "att-stats" },
+          [["Attended", all.present], ["Missed", all.absent], ["Cancelled", all.cancelled]].map(([label, n]) => el("div", {}, el("dt", {}, label), el("dd", {}, String(n))))),
         el("label", { class: "att-need" }, "Your college needs",
           el("input", { type: "number", min: "1", max: "99", step: "1", value: String(target), inputmode: "numeric", "aria-label": "Required attendance in percent", "data-fk": "att-goal",
             onchange: (e) => {
@@ -205,8 +232,21 @@
               write("att-goal", v);
               App.render();
             } }), "%"),
-        !s.start && el("p", { class: "att-small" }, "Not counting from a set day yet. ",
-          el("button", { type: "button", class: "link-btn", "data-fk": "att-nudge", onclick: () => go("setup") }, "Set your session start date"))));
+        !s.start && el("p", { class: "att-nudge" }, "Not counting from a set day yet. ",
+          el("button", { type: "button", class: "link-btn", "data-fk": "att-nudge", onclick: () => go("setup") }, "Set your session start date"))),
+      riskPanel(target));
+  }
+
+  // Wide screens: the subjects that need you most, right in the summary
+  function riskPanel(target) {
+    const rows = tally().list.filter((r) => r.held).map((r) => ({ r, s: standing(r.present, r.held, target) }));
+    if (!rows.length) return null;
+    const risky = rows.filter(({ s }) => s.tone === "warn" || s.tone === "bad").slice(0, 3);
+    return el("aside", { class: "att-risk", "aria-label": "Subjects to watch" },
+      el("h3", {}, risky.length ? "Needs attention" : "All on track"),
+      risky.length
+        ? el("ul", {}, risky.map(({ r, s }) => el("li", { class: `tone-${s.tone}` }, el("span", {}, r.name), el("b", {}, `${Math.round((r.present * 100) / r.held)}%`), el("small", {}, s.short))))
+        : el("p", {}, `Every subject is above ${target}%. Keep it going.`));
   }
 
   function chipState(key, today) {
@@ -245,9 +285,10 @@
     const weekLabel = thisWeek ? "This week" : `${longDate(monKey, { day: "numeric", month: "short" })} to ${longDate(dateKey(sun), { day: "numeric", month: "short" })}`;
     const strip = el("div", { class: "att-week-bar" },
       el("div", { class: "att-week-nav" },
-        el("button", { type: "button", class: "icon-btn small", "aria-label": "Earlier week", "data-fk": "att-prevweek", disabled: !!s.start && dateKey(addDays(mon, -1)) < s.start, onclick: () => move(-1) }, icon("left")),
         el("b", {}, weekLabel),
-        el("button", { type: "button", class: "icon-btn small", "aria-label": "Later week", "data-fk": "att-nextweek", disabled: thisWeek, onclick: () => move(1) }, icon("right"))),
+        el("div", { class: "att-week-btns" },
+          el("button", { type: "button", class: "att-arrow", "aria-label": "Earlier week", "data-fk": "att-prevweek", disabled: !!s.start && dateKey(addDays(mon, -1)) < s.start, onclick: () => move(-1) }, icon("left")),
+          el("button", { type: "button", class: "att-arrow", "aria-label": "Later week", "data-fk": "att-nextweek", disabled: thisWeek, onclick: () => move(1) }, icon("right")))),
       el("div", { class: "att-chips", role: "group", "aria-label": `Days of the week of ${longDate(monKey, { day: "numeric", month: "long" })}` },
         Array.from({ length: 7 }, (_, i) => {
           const d = addDays(mon, i);
@@ -264,29 +305,28 @@
       "Go to the start day", () => { state.day = s.start; App.render(); });
     else if (!inside) content = note(`Your session ended on ${longDate(s.end, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.`,
       "Go to the last day", () => { state.day = s.end; App.render(); });
-    else if (isOff(key)) content = el("div", { class: "att-off" }, el("p", {}, el("b", {}, "No classes this day."), " It is set as a holiday."),
+    else if (isOff(key)) content = el("div", { class: "att-off" }, el("p", {}, el("b", {}, "Holiday."), " No classes counted on this day."),
       el("button", { type: "button", class: "btn btn-quiet", "data-fk": "att-unholiday", onclick: undoHoliday.bind(null, key) }, "Undo"));
-    else if (!list.length) content = note(`No classes on ${FULL_DAYS[parseDate(key).getDay()]}s in your schedule. Use Change this day if there was one.`);
+    else if (!list.length) content = note(`No classes on ${FULL_DAYS[parseDate(key).getDay()]}s in your schedule.`);
     else content = el("ul", { class: "att-list" }, list.map((p) => {
       const subject = byId.get(p.subject);
-      const cancelled = done[p.id]?.s === "c";
-      return el("li", { class: `att-row${cancelled ? " is-cancelled" : ""}`, style: tint(subject) },
-        el("div", { class: "att-info" }, el("span", { class: "att-time" }, timeText(p)), el("b", {}, nameOf(p)), p.room && el("span", { class: "att-room" }, p.room)),
-        cancelled
-          ? el("div", { class: "att-cancelled" }, el("span", {}, "Class cancelled"),
-            el("button", { type: "button", class: "link-btn", "data-fk": `mark:${p.id}:c`, onclick: () => { setMark(key, p, "c"); App.render(); } }, "Undo"))
-          : el("div", { class: "att-marks", role: "group", "aria-label": `Attendance for ${nameOf(p)}` },
-            [["p", "Present", "check"], ["a", "Absent", "close"]].map(([code, label, ic]) =>
-              el("button", { type: "button", class: `mark mark-${code}`, "aria-pressed": String(done[p.id]?.s === code), disabled: future,
-                "data-fk": `mark:${p.id}:${code}`, onclick: () => { setMark(key, p, code); App.render(); } }, icon(ic), label)),
-            !done[p.id] && !future && el("button", { type: "button", class: "link-btn att-cancel", "data-fk": `mark:${p.id}:c`, onclick: () => { setMark(key, p, "c"); App.render(); } }, "Class cancelled")));
+      const status = done[p.id]?.s || "";
+      const [hm, ap = ""] = clock(p.start).split(" ");
+      const choice = (code, label, ic, extra = {}) => el("button", { type: "button", class: `mark mark-${code}`, "aria-pressed": String(status === code), disabled: future,
+        "data-fk": `mark:${p.id}:${code}`, onclick: () => { setMark(key, p, code); App.render(); }, ...extra }, ic && icon(ic), label);
+      return el("li", { class: `att-row${status ? ` is-${status}` : ""}`, style: tint(subject) },
+        el("div", { class: "att-when" }, el("b", {}, hm), el("span", {}, ap)),
+        el("div", { class: "att-card" },
+          el("div", { class: "att-info" }, el("b", {}, nameOf(p)), el("span", { class: "att-meta" }, `${timeText(p)}${p.room ? ` \u00b7 ${p.room}` : ""}`)),
+          el("div", { class: "att-marks", role: "group", "aria-label": `Attendance for ${nameOf(p)}` },
+            choice("p", "Present", "check"), choice("a", "Absent", "close"),
+            choice("c", "Cancelled", null, { "aria-label": `Class cancelled: ${nameOf(p)}` }))));
     }));
 
     const left = list.filter((p) => !done[p.id]).length;
     const actions = inside && !future ? el("div", { class: "att-actions-row" },
       left > 1 && el("button", { type: "button", class: "btn btn-solid", "data-fk": "att-all", onclick: () => { markRest(key, "p"); App.render(); } }, icon("check"), "Mark the rest present"),
-      !isOff(key) && el("button", { type: "button", class: "btn btn-quiet", "data-fk": "att-holiday", onclick: () => setHoliday(key) }, "No classes today"),
-      el("button", { type: "button", class: "btn btn-quiet", "data-fk": "att-edit-day", onclick: () => openDayEditor(key) }, icon("edit"), "Change this day")) : null;
+      !isOff(key) && el("button", { type: "button", class: "btn btn-quiet", "data-fk": "att-holiday", title: "Mark this day as a holiday", onclick: () => setHoliday(key) }, icon("sun"), "Holiday")) : null;
 
     const behind = unmarkedDays().filter((d) => d.key !== key);
     const catchUp = behind.length ? el("div", { class: "att-catch" },
@@ -299,18 +339,19 @@
   function subjectsCard() {
     const target = goal();
     const { list } = tally();
-    return el("section", { class: "att-subjects-card" },
-      el("div", { class: "block-head" }, el("h2", {}, "Subject by subject")),
+    return el("section", { class: "att-subjects-card", "aria-label": "Subject by subject" },
+      el("div", { class: "att-card-head" }, el("h2", {}, "Subject by subject"), list.length > 0 && el("span", { class: "att-key" }, el("u", { "aria-hidden": "true" }), `Your ${target}% line`)),
       list.length ? el("ul", { class: "att-subjects" }, list.map((r) => {
         const s = standing(r.present, r.held, target);
         const pct = r.held ? (r.present * 100) / r.held : 0;
         return el("li", { class: `att-subject tone-${s.tone}`, style: tint(r.subject) },
-          el("div", { class: "att-subject-head" }, el("b", {}, r.name), el("span", { class: "att-pct" }, r.held ? `${Math.round(pct)}%` : "none")),
+          el("div", { class: "att-subject-head" }, el("i", { class: "att-dot", "aria-hidden": "true" }), el("b", {}, r.name), el("span", { class: "att-pct" }, r.held ? `${Math.round(pct)}%` : "none")),
           el("div", { class: "att-bar", role: "img", "aria-label": `${r.held ? fmt(pct) : 0} percent, you need ${target} percent` },
             el("i", { style: `width:${Math.min(100, pct)}%` }), el("u", { style: `left:${target}%` })),
-          el("p", { class: "att-small" }, `${r.present} of ${r.held} classes attended${r.cancelled ? `, ${r.cancelled} cancelled` : ""}`),
-          el("p", {}, el("span", { class: "att-chip" }, r.held ? s.short : "No classes yet")));
-      })) : note("Mark a class above and its subject shows up here with how many you can still miss."));
+          el("div", { class: "att-subject-foot" },
+            el("span", { class: "att-small" }, `${r.present} of ${r.held} attended${r.cancelled ? `, ${r.cancelled} cancelled` : ""}`),
+            el("span", { class: "att-chip" }, r.held ? s.short : "No classes yet")));
+      })) : note("Mark a class and its subject shows up here, with how many you can still miss."));
   }
 
   function footerRow() {
@@ -321,7 +362,6 @@
       el("p", { class: "note" }, s.start || s.end ? `Counting ${s.start ? `from ${span(s.start)}` : "every day"}${s.end ? ` until ${span(s.end)}` : ""}.` : "Counting every day you mark.",
         outside ? ` ${plural(outside, "marked class is", "marked classes are")} outside these dates and left out.` : ""),
       el("div", { class: "form-row" },
-        el("button", { type: "button", class: "btn btn-quiet", "data-fk": "att-setup", onclick: () => go("setup") }, icon("edit"), "Schedule and dates"),
         el("button", { type: "button", class: "btn btn-quiet", "data-fk": "att-csv", onclick: downloadLog }, icon("download"), "Download CSV")));
   }
 
@@ -346,7 +386,7 @@
     if (have.length) dropMarks(key, have);
     write("att-days", { ...all, [key]: { off: true, periods: all[key]?.periods || [] } });
     App.render();
-    toast("Marked as a day without classes");
+    toast("Marked as a holiday");
   }
   function undoHoliday(key) {
     const all = { ...days() };
@@ -429,9 +469,10 @@
     }));
     return el("div", { class: "att-page att-setup-page" },
       el("button", { type: "button", class: "att-back", "data-fk": "att-back", onclick: () => go("home") }, icon("left"), "Back to attendance"),
+      el("p", { class: "att-lead" }, "Set when your session starts and ends, and which classes you have each week. You can change this any time."),
       sessionBlock(),
       el("section", { class: "block" }, el("div", { class: "block-head" }, el("h2", {}, "Classes each week")), head,
-        list.length ? grid : note("Add each class once and pick the days it repeats. For one odd day, use Change this day on the attendance page.", null),
+        list.length ? grid : note("Add each class once and pick the days it repeats.", null),
         list.length > 0 && el("p", { class: "note" }, "Changing the schedule does not change days you already marked.")));
   }
 
@@ -505,73 +546,5 @@
   $("periodCancel").addEventListener("click", () => dlg.close());
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
 
-  /* ---------- Change one day ---------- */
-  const dayDlg = $("dayDlg");
-  let draft = null;
-
-  const dayRow = (p) => el("li", { style: tint(byId.get(p.subject)) },
-    el("div", {}, el("span", { class: "att-time" }, timeText(p)), el("b", {}, nameOf(p)), p.room && el("span", { class: "att-room" }, p.room)),
-    el("div", { class: "att-actions" },
-      el("button", { type: "button", class: "icon-btn small", "aria-label": `Edit ${nameOf(p)}`, "data-fk": `day-edit:${p.id}`,
-        onclick: () => openPeriodForm({ mode: "day", period: p, onSave: (next) => {
-          draft.periods = draft.periods.map((x) => (x.id === next.id ? next : x));
-          paintDay();
-        } }) }, icon("edit")),
-      el("button", { type: "button", class: "icon-btn small", "aria-label": `Remove ${nameOf(p)}`, "data-fk": `day-del:${p.id}`,
-        onclick: () => { draft.periods = draft.periods.filter((x) => x.id !== p.id); paintDay(); } }, icon("trash"))));
-
-  function paintDay() {
-    $("dayOff").checked = draft.off;
-    $("dayAdd").disabled = draft.off;
-    let body;
-    if (draft.off) body = el("p", { class: "note" }, "This day counts as a holiday. Your classes are kept if you untick it.");
-    else if (draft.periods.length) body = el("ul", { class: "att-edit-list" }, sorted(draft.periods).map(dayRow));
-    else body = el("p", { class: "note" }, "No classes on this day yet.");
-    $("dayList").replaceChildren(body);
-    $("dayReset").hidden = !draft.had;
-  }
-
-  function openDayEditor(key) {
-    const own = days()[key];
-    draft = { key, had: !!own, off: !!own?.off, periods: (own ? own.periods || [] : weekFor(key)).map(clean) };
-    $("dayTitle").textContent = `Edit ${longDate(key, { weekday: "long", day: "numeric", month: "long" })}`;
-    $("dayError").textContent = "";
-    paintDay();
-    dayDlg.showModal();
-  }
-  $("dayOff").addEventListener("change", (e) => { draft.off = e.target.checked; paintDay(); });
-  $("dayAdd").addEventListener("click", () => openPeriodForm({ mode: "day", onSave: (next) => { draft.periods.push(next); paintDay(); } }));
-
-  function commitDay(replace) {
-    const key = draft.key;
-    const keep = new Set((replace.off ? [] : replace.periods).map((p) => p.id));
-    const lost = Object.keys(marksOn(key)).filter((id) => !keep.has(id));
-    if (lost.length && !window.confirm(`This removes ${lost.length} marked class${lost.length === 1 ? "" : "es"} from this day. Continue?`)) return false;
-    if (lost.length) dropMarks(key, lost);
-    return true;
-  }
-  $("daySave").addEventListener("click", () => {
-    const all = days();
-    if (!all[draft.key] && Object.keys(all).length >= LIMIT.days) return ($("dayError").textContent = "That is the most changed days the app can keep.");
-    if (!draft.off && !draft.periods.length && !window.confirm("This day has no classes. Save it as a day without classes?")) return;
-    if (!commitDay(draft)) return;
-    write("att-days", { ...all, [draft.key]: { off: draft.off, periods: draft.periods.map(clean) } });
-    dayDlg.close();
-    App.render();
-    toast("This day is saved");
-  });
-  $("dayReset").addEventListener("click", () => {
-    const back = { off: false, periods: weekFor(draft.key) };
-    if (!commitDay(back)) return;
-    const all = { ...days() };
-    delete all[draft.key];
-    write("att-days", all);
-    dayDlg.close();
-    App.render();
-    toast("Back to your weekly schedule");
-  });
-  $("dayClose").addEventListener("click", () => dayDlg.close());
-  dayDlg.addEventListener("click", (e) => { if (e.target === dayDlg) dayDlg.close(); });
-
-  App.attendance = { periodsOn, tally, standing, setMark, freeze, session };
+  App.attendance = { periodsOn, tally, standing, setMark, freeze, session, goal };
 })();

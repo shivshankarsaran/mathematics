@@ -18,9 +18,9 @@ const SITE = {
   college: "Your College Name",
   author: "Shiv",   // the name in the footer: "By Shiv"
   mainFolder: "",   // optional: link of your main Drive folder
-  apiKey: "",       // optional: lists files automatically (see README)
+  apiKey: "",       // optional: lists files automatically and lets Drive files be saved with the suffix below (see README)
+  downloadSuffix: "-SHIv", // added to the name of every file a student saves, e.g. Notes-SHIv.pdf. "" turns it off
   counter: true,    // shows "visitors so far" in the footer. false turns it off (see README)
-  demo: true,       // set to false after you add your own content
 
   /* Get each new student's details sent to you (see README, "Get your students' details").
      Leave form empty and nothing is sent: everything stays on the student's device.
