@@ -13,6 +13,7 @@ const App = (() => {
     planner: '<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v4m8-4v4M3.5 10h17M8.5 15l2.5 2 4.5-4"/>',
     focus: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2.5h6"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    sort: '<path d="M7 4v16m0 0-3-3.2M7 20l3-3.2M17 20V4m0 0-3 3.2M17 4l3 3.2"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     download: '<path d="M12 3v12m0 0 5-5m-5 5-5-5M4 21h16"/>',
     share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.6 6.6-4.1m-6.6 6.9 6.6 4.1"/>',
@@ -35,8 +36,10 @@ const App = (() => {
     reset: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/>',
     skip: '<path d="m6 5.5 9 6.5-9 6.5ZM18 5v14"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>',
+    camera: '<path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.4"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19"/>',
     moon: '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>',
+    auto: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/>',
     bell: '<path d="M6 9a6 6 0 0 1 12 0c0 6 2.500 7.500 2.500 7.500h-17S6 15 6 9ZM10 20a2.200 2.200 0 0 0 4 0"/>',
     attendance: '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V3h6v1M9 13.500l2.200 2.200 4.300-4.400"/>',
     edit: '<path d="m4 20 1-4L16.500 4.500a2.100 2.100 0 0 1 3 3L8 19ZM14.500 6.500l3 3"/>',
@@ -203,7 +206,7 @@ const App = (() => {
   const electiveSlots = typeof ELECTIVE_SLOTS !== "undefined" ? ELECTIVE_SLOTS : ["DSE1", "DSE2", "DSE3"];
   const clip = (v, max) => String(v ?? "").trim().slice(0, max);
   const uid = (prefix) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-  const LIMITS = { courses: 20, papers: 30, units: 80, resources: 1500 };
+  const LIMITS = { courses: 20, papers: 30, units: 80, resources: 1500, pdfs: 300 };
 
   // The courses listed in data.js. The first one is the default.
   const official = (typeof COURSES !== "undefined" && Array.isArray(COURSES) ? COURSES : [])
@@ -227,7 +230,9 @@ const App = (() => {
     const ids = profile()?.courses;
     return Array.isArray(ids) ? ids.filter((id) => official.some((c) => c.id === id)) : [defaultId];
   };
-  const myExams = () => [...followed().map(courseById), ...rawCourses().map((c) => courseById(c.id))];
+  // An exam a student made can be switched off like any other course; it stays saved and can be ticked again
+  const hiddenOwn = () => { const h = profile()?.hidden; return Array.isArray(h) ? h.filter((id) => typeof id === "string") : []; };
+  const myExams = () => [...followed().map(courseById), ...rawCourses().filter((c) => !hiddenOwn().includes(c.id)).map((c) => courseById(c.id))];
   let preview = null; // an exam shown while someone is still setting up
   function pickActive() {
     if (preview && courseById(preview)) return preview;
@@ -244,6 +249,7 @@ const App = (() => {
   let active = defaultId;
   let electivesOn = false;
   let warned = false;
+  let followedNow = new Set(); // ids of the exams the student follows, refreshed with every rebuild
 
   function rebuild() {
     active = pickActive();
@@ -276,6 +282,7 @@ const App = (() => {
     semesters.splice(0, semesters.length, ...(terms.length ? terms : [1]));
     // Older data.js files have no electives: every subject counts as a core paper
     electivesOn = built.some((s) => s.course === active && !s.core);
+    followedNow = new Set(myExams().map((c) => c.id));
     refreshItems();
     warned = true;
   }
@@ -286,7 +293,7 @@ const App = (() => {
   const timetable = typeof TIMETABLE !== "undefined" ? TIMETABLE : [];
   const sharedExams = typeof EXAMS !== "undefined" ? EXAMS : [];
   const allNotices = typeof NOTICES !== "undefined" ? NOTICES : [];
-  const noticesNow = () => allNotices.filter((n) => !n.course || n.course === active);
+  const noticesNow = () => allNotices.filter((n) => !n.course || followedNow.has(n.course));
 
   /* ---------- Profile and electives ---------- */
   const profile = () => {
@@ -298,47 +305,69 @@ const App = (() => {
     rebuild();
     return ok;
   }
-  // The semester is remembered per exam
-  const semester = () => {
-    const p = profile();
-    const pick = p?.sems?.[active] ?? (active === defaultId ? p?.semester : undefined);
-    return semesters.includes(pick) ? pick : semesters[0];
+  /* A student can follow several exams at once, so everything below takes the exam as an argument.
+     The versions without "In" use the exam that is open (active). */
+  const termsOfCourse = (course) => {
+    const terms = [...new Set(subjects.filter((x) => x.course === course).map((x) => x.semester))].sort((a, b) => a - b);
+    return terms.length ? terms : [1];
   };
-  const setSemester = (n) => saveProfile({ ...(active === defaultId && { semester: n }), sems: { ...profile()?.sems, [active]: n } });
-  const termLabel = (sem) => semesters.length > 1 ? `Semester ${sem}` : courseById(active)?.name || "Your papers";
-  const optionsFor = (sem, slot) => subjects.filter((s) => s.course === active && s.semester === sem && s.slots.includes(slot));
+  // The semester is remembered per exam
+  const semesterOf = (course) => {
+    const p = profile();
+    const terms = termsOfCourse(course);
+    const pick = p?.sems?.[course] ?? (course === defaultId ? p?.semester : undefined);
+    return terms.includes(pick) ? pick : terms[0];
+  };
+  const setSemesterOf = (course, n) => saveProfile({ ...(course === defaultId && { semester: n }), sems: { ...profile()?.sems, [course]: n } });
+  const semester = () => semesterOf(active);
+  const setSemester = (n) => setSemesterOf(active, n);
+  const termLabelIn = (course, sem) => termsOfCourse(course).length > 1 ? `Semester ${sem}` : courseById(course)?.name || "Your papers";
+  const termLabel = (sem) => termLabelIn(active, sem);
+  const optionsIn = (course, sem, slot) => subjects.filter((s) => s.course === course && s.semester === sem && s.slots.includes(slot));
+  const optionsFor = (sem, slot) => optionsIn(active, sem, slot);
+  // Electives are saved under the semester. Exams after the first one add their id, so two exams never share a box.
+  const boxKey = (course, sem) => (course === defaultId ? String(sem) : `${course}:${sem}`);
   // The subject sitting in one elective box, or null
-  function chosen(sem, slot, electives = profile()?.electives) {
-    const s = byId.get(electives?.[sem]?.[slot]);
-    return s && s.course === active && s.semester === sem && s.slots.includes(slot) ? s : null;
+  function chosenIn(course, sem, slot, electives = profile()?.electives) {
+    const s = byId.get(electives?.[boxKey(course, sem)]?.[slot]);
+    return s && s.course === course && s.semester === sem && s.slots.includes(slot) ? s : null;
   }
+  const chosen = (sem, slot, electives) => chosenIn(active, sem, slot, electives);
   // Puts a subject in a box (an empty id clears it). A subject can fill only one box.
-  function withElective(electives, sem, slot, id) {
-    const picks = { ...electives?.[sem] };
-    for (const key of Object.keys(picks)) if (picks[key] === id) delete picks[key];
+  function withElectiveIn(electives, course, sem, slot, id) {
+    const key = boxKey(course, sem);
+    const picks = { ...electives?.[key] };
+    for (const box of Object.keys(picks)) if (picks[box] === id) delete picks[box];
     if (id) picks[slot] = id;
     else delete picks[slot];
-    return { ...electives, [sem]: picks };
+    return { ...electives, [key]: picks };
   }
-  const setElective = (sem, slot, id) => saveProfile({ electives: withElective(profile()?.electives, sem, slot, id) });
+  const withElective = (electives, sem, slot, id) => withElectiveIn(electives, active, sem, slot, id);
+  const setElectiveIn = (course, sem, slot, id) => saveProfile({ electives: withElectiveIn(profile()?.electives, course, sem, slot, id) });
+  const setElective = (sem, slot, id) => setElectiveIn(active, sem, slot, id);
+  const hasElectivesIn = (course) => subjects.some((s) => s.course === course && !s.core);
   // One semester's shelf: the fixed core papers, then the elective boxes
-  const papers = (sem) => [
-    ...subjects.filter((s) => s.course === active && s.semester === sem && s.core)
+  const papersIn = (course, sem) => [
+    ...subjects.filter((s) => s.course === course && s.semester === sem && s.core)
       .map((subject) => ({ sem, label: subject.mine ? "Paper" : "Core", subject })),
-    ...(electivesOn ? electiveSlots.map((slot) => ({ sem, slot, label: slot, subject: chosen(sem, slot) })) : [])
+    ...(hasElectivesIn(course) ? electiveSlots.map((slot) => ({ sem, slot, label: slot, subject: chosenIn(course, sem, slot) })) : [])
   ];
+  const papers = (sem) => papersIn(active, sem);
   // Papers a student follows in one exam: core papers and the electives they picked
   const papersOfExam = (id) => {
     const picked = new Set(Object.values(profile()?.electives || {}).flatMap((boxes) => Object.values(boxes || {})));
     return subjects.filter((s) => s.course === id && (s.core || picked.has(s.id)));
   };
-  const mySubjects = () => [semester(), ...semesters.filter((s) => s !== semester())]
-    .flatMap((sem) => papers(sem).map((p) => p.subject).filter(Boolean));
-  const isMine = (s) => !!s && s.course === active && (s.core || s.slots.some((slot) => chosen(s.semester, slot) === s));
-  // Classes and exams follow the current exam, semester and chosen electives
+  // Every paper of every exam the student follows: the current semester first
+  const mySubjects = () => myExams().flatMap((c) => {
+    const now = semesterOf(c.id);
+    return [now, ...termsOfCourse(c.id).filter((t) => t !== now)].flatMap((sem) => papersIn(c.id, sem).map((p) => p.subject).filter(Boolean));
+  });
+  const isMine = (s) => !!s && followedNow.has(s.course) && (s.core || s.slots.some((slot) => chosenIn(s.course, s.semester, slot) === s));
+  // Classes and exams follow the exams you follow, their current semester and the electives you chose
   const concernsMe = (id) => {
     const s = byId.get(id);
-    return !s || (s.course === active && s.semester === semester() && isMine(s));
+    return !s || (followedNow.has(s.course) && s.semester === semesterOf(s.course) && isMine(s));
   };
   const classes = () => timetable.filter((c) => concernsMe(c.subject));
 
@@ -347,17 +376,26 @@ const App = (() => {
     const c = courseById(id);
     if (!c) return false;
     const list = followed();
-    saveProfile({ course: id, courses: !c.mine && !list.includes(id) ? [...list, id] : list });
+    saveProfile({ course: id, courses: !c.mine && !list.includes(id) ? [...list, id] : list,
+      ...(c.mine && hiddenOwn().includes(id) && { hidden: hiddenOwn().filter((x) => x !== id) }) });
     return true;
   }
+  // Any course can be ticked or unticked, down to none at all
   function follow(id) {
+    if (rawCourses().some((c) => c.id === id)) {
+      if (hiddenOwn().includes(id)) saveProfile({ hidden: hiddenOwn().filter((x) => x !== id) });
+      return;
+    }
     if (!official.some((c) => c.id === id)) return;
     const list = followed();
     if (!list.includes(id)) saveProfile({ courses: [...list, id] });
   }
-  // The last exam can't be removed, so the app always has something to show
   function unfollow(id) {
-    if (myExams().length < 2 || !followed().includes(id)) return false;
+    if (rawCourses().some((c) => c.id === id)) {
+      if (!hiddenOwn().includes(id)) saveProfile({ hidden: [...hiddenOwn(), id] });
+      return true;
+    }
+    if (!followed().includes(id)) return false;
     saveProfile({ courses: followed().filter((x) => x !== id) });
     return true;
   }
@@ -369,7 +407,7 @@ const App = (() => {
   const textList = (v) => Array.isArray(v) && v.every(isText);
   const SHAPES = {
     profile: (v) => isObject(v) && isText(v.name) && isObject(v.electives) && Object.values(v.electives).every(isObject) &&
-      (v.course === undefined || isText(v.course)) && (v.courses === undefined || textList(v.courses)) && (v.sems === undefined || isObject(v.sems)),
+      (v.course === undefined || isText(v.course)) && (v.courses === undefined || textList(v.courses)) && (v.hidden === undefined || textList(v.hidden)) && (v.sems === undefined || isObject(v.sems)),
     progress: (v) => isObject(v) && Object.values(v).every(textList),
     tasks: (v) => Array.isArray(v) && v.every((t) => isObject(t) && isText(t.id) && isText(t.text) && isText(t.due ?? "") && isText(t.start ?? "") && isText(t.end ?? "")),
     exams: (v) => Array.isArray(v) && v.every((e) => isObject(e) && isText(e.id) && isText(e.title) && isText(e.date)),
@@ -405,8 +443,9 @@ const App = (() => {
   function erase() {
     unsaved.clear();
     try {
-      Object.keys(localStorage).filter((k) => k.startsWith("shelf:") || k === "shelf-theme").forEach((k) => localStorage.removeItem(k));
+      Object.keys(localStorage).filter((k) => k.startsWith("shelf:") || k === "shelf-theme" || k === "shelf-theme-v2").forEach((k) => localStorage.removeItem(k));
     } catch { /* storage blocked */ }
+    try { window.indexedDB?.deleteDatabase("adhyayan-files"); } catch { /* storage blocked */ }
   }
 
   /* ---------- Files and resources ---------- */
@@ -417,14 +456,21 @@ const App = (() => {
       key: `${subjectId}/${drive?.id || clean}` };
   }
   const resourceList = () => { const v = store.get("resources", []); return Array.isArray(v) ? v : []; };
-  // What a student added themselves: links (Drive, YouTube, any web page) and typed notes
+  // PDFs a student uploaded. Only the details are kept here; the file itself sits in this device's own file storage (files.js).
+  const pdfList = () => { const v = store.get("pdfs", []); return Array.isArray(v) ? v.filter((p) => isObject(p) && isText(p.id) && isText(p.subject)) : []; };
+  // What a student added themselves: links (Drive, YouTube, any web page), typed notes and PDFs
   function ownItems() {
+    const pdfs = pdfList().filter((p) => byId.has(p.subject)).map((p) => ({ subject: byId.get(p.subject), type: clip(p.type, 30) || "My PDFs", badge: "PDF",
+      title: clip(p.title, 120) || "Untitled PDF", drive: null, note: "", link: "", pdf: { name: clip(p.name, 160), size: Number(p.size) || 0 }, mine: true, id: p.id, key: `${p.subject}/${p.id}`, added: Number(p.added) || 0 }));
+    return [...ownLinks(), ...pdfs];
+  }
+  function ownLinks() {
     return resourceList().filter((r) => r && typeof r.id === "string" && byId.has(r.subject)).map((r) => {
       const isNote = !r.link;
       const drive = isNote ? null : parseDrive(r.link);
       const title = clip(r.title, 120) || (isNote ? "Untitled note" : "Untitled link");
       return { subject: byId.get(r.subject), type: clip(r.type, 30) || (isNote ? "My notes" : "My links"), badge: isNote ? "NOTE" : badgeFor(title, drive),
-        title, drive, note: isNote ? String(r.note || "") : "", link: r.link || "", mine: true, id: r.id, key: `${r.subject}/${r.id}` };
+        title, drive, note: isNote ? String(r.note || "") : "", link: r.link || "", mine: true, id: r.id, key: `${r.subject}/${r.id}`, added: Number(r.added) || 0 };
     });
   }
 
@@ -461,6 +507,10 @@ const App = (() => {
     if (ids.some((id) => id in progress)) store.set("progress", Object.fromEntries(Object.entries(progress).filter(([k]) => !gone.has(k))));
     const stale = (key) => gone.has(String(key).split("/")[0]);
     if (resourceList().some((r) => gone.has(r.subject))) store.set("resources", resourceList().filter((r) => !gone.has(r.subject)));
+    const lostPdfs = pdfList().filter((p) => gone.has(p.subject));
+    if (lostPdfs.length) { store.set("pdfs", pdfList().filter((p) => !gone.has(p.subject))); lostPdfs.forEach((p) => App.files?.remove(p.id)); }
+    const topics = store.get("current-topic", {});
+    if (isObject(topics) && ids.some((id) => id in topics)) store.set("current-topic", Object.fromEntries(Object.entries(topics).filter(([k]) => !gone.has(k))));
     store.set("saved", store.get("saved", []).filter((k) => !stale(k)));
     store.set("recent", store.get("recent", []).filter((k) => !stale(k)));
   }
@@ -521,7 +571,32 @@ const App = (() => {
     refreshItems();
     return { ok, id: entry.id };
   }
+  // A PDF: its details here, the file in files.js. Returns false when the browser could not save.
+  function addPdf({ id, subject, type, title, name, size }) {
+    const list = pdfList();
+    if (!byId.has(subject)) return { ok: false, why: "paper" };
+    if (list.length >= LIMITS.pdfs) return { ok: false, why: "full" };
+    const entry = { id, subject, type: clip(type, 30), title: clip(title, 120), name: clip(name, 160), size: Number(size) || 0, added: Date.now() };
+    const ok = store.set("pdfs", [...list, entry]);
+    if (ok) refreshItems();
+    return { ok, id };
+  }
+  function updatePdf(id, { title, type }) {
+    const ok = store.set("pdfs", pdfList().map((p) => (p.id === id ? { ...p, title: clip(title, 120) || p.title, type: clip(type, 30) } : p)));
+    refreshItems();
+    return ok;
+  }
   function deleteResource(id) {
+    const pdf = pdfList().find((p) => p.id === id);
+    if (pdf) {
+      const key = `${pdf.subject}/${pdf.id}`;
+      store.set("pdfs", pdfList().filter((p) => p.id !== id));
+      store.set("saved", store.get("saved", []).filter((k) => k !== key));
+      store.set("recent", store.get("recent", []).filter((k) => k !== key));
+      App.files?.remove(id);
+      refreshItems();
+      return;
+    }
     const gone = resourceList().find((r) => r.id === id);
     if (!gone) return;
     const key = `${gone.subject}/${gone.id}`;
@@ -581,13 +656,12 @@ const App = (() => {
     return on;
   }
   const addRecent = (item) => store.set("recent", [item.key, ...store.get("recent", []).filter((k) => k !== item.key)].slice(0, 6));
-  const recentItems = () => store.get("recent", []).map((k) => items.find((f) => f.key === k)).filter((f) => f && f.subject.course === active);
+  const recentItems = () => store.get("recent", []).map((k) => items.find((f) => f.key === k)).filter((f) => f && followedNow.has(f.subject.course));
 
   function allExams() {
     const mine = store.get("exams", []).map((e) => ({ ...e, mine: true }));
-    const c = courseById(active);
-    const examDay = c?.date ? [{ id: `course:${c.id}`, title: `${c.name} exam`, headline: c.name, sub: "Exam day", date: c.date }] : [];
-    return [...examDay, ...sharedExams.filter((e) => (!e.course || e.course === active) && concernsMe(e.subject)), ...mine]
+    const examDay = myExams().filter((c) => c?.date).map((c) => ({ id: `course:${c.id}`, title: `${c.name} exam`, headline: c.name, sub: "Exam day", date: c.date }));
+    return [...examDay, ...sharedExams.filter((e) => (!e.course || followedNow.has(e.course)) && concernsMe(e.subject)), ...mine]
       .map((e) => ({ ...e, days: daysUntil(e.date), info: byId.get(e.subject) }))
       .filter((e) => e.days !== null && e.days >= 0)
       .sort((a, b) => a.days - b.days);
@@ -638,10 +712,12 @@ const App = (() => {
     DAYS, FULL_DAYS, minutes, clock, isTime, isDay, registerStore, isText, isObject, textList,
     subjects, byId, semesters, tint, shade, electiveSlots, get hasElectives() { return electivesOn; }, profile, saveProfile, semester, setSemester,
     termLabel, papersOfExam, optionsFor, chosen, withElective, setElective, papers, mySubjects, isMine, classes, backup, restore, erase,
+    termsOfCourse, semesterOf, setSemesterOf, termLabelIn, optionsIn, chosenIn, withElectiveIn, setElectiveIn, hasElectivesIn, papersIn,
+    follows: (id) => followedNow.has(id),
     get notices() { return noticesNow(); }, get items() { return items; }, setDriveFiles, progressOf, toggleUnit, isSaved, toggleSaved,
     addRecent, recentItems, allExams, toast, celebrate, share, calm, views: {},
     // exams (courses)
     sync: rebuild, officialCourses: official, allCourses, courseById, myExams, get course() { return courseById(active); }, get courseId() { return active; },
     setCourse, follow, unfollow, lookAt, createCourse, updateCourse, deleteCourse, rawCourse, addUnit, removeUnit,
-    saveResource, deleteResource, exportCourse, importCourse, LIMITS };
+    saveResource, deleteResource, addPdf, updatePdf, exportCourse, importCourse, LIMITS };
 })();

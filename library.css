@@ -1,0 +1,117 @@
+/* =====================================================================
+   Library: a quiet reading room. Floating oak shelves on a warm wall,
+   muted book spines, one rack for each course you follow.
+   ===================================================================== */
+
+/* The wall. Light by day, a lamp-lit dark room at night. */
+body[data-page="library"] {
+  --wash: radial-gradient(ellipse 58% 34% at 90% 0, rgb(255 238 205 / .85), transparent 72%),
+    linear-gradient(180deg, #f5f0e7, #eee6d8 62%, #e9dfcd);
+  --motif-bg: var(--ink); --motif-op: .038; --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='210' viewBox='0 0 300 210'%3E%3Cg fill='black'%3E%3Crect x=%224%22 y=%2218%22 width=%2213%22 height=%2272%22 rx=%221.4%22/%3E%3Crect x=%2220%22 y=%2236%22 width=%2216%22 height=%2254%22 rx=%221.4%22/%3E%3Crect x=%2259%22 y=%2244%22 width=%229%22 height=%2246%22 rx=%221.4%22/%3E%3Crect x=%2269%22 y=%2224%22 width=%2213%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%2283%22 y=%2244%22 width=%2216%22 height=%2246%22 rx=%221.4%22 transform=%22rotate(7 83 90)%22/%3E%3Crect x=%2285%22 y=%2253%22 width=%2212%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22100%22 y=%2230%22 width=%2213%22 height=%2260%22 rx=%221.4%22/%3E%3Crect x=%22114%22 y=%2244%22 width=%2213%22 height=%2246%22 rx=%221.4%22/%3E%3Crect x=%22116%22 y=%2253%22 width=%229%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22129%22 y=%2244%22 width=%2216%22 height=%2246%22 rx=%221.4%22/%3E%3Crect x=%22131%22 y=%2253%22 width=%2212%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22146%22 y=%2244%22 width=%227%22 height=%2246%22 rx=%221.4%22/%3E%3Crect x=%22148%22 y=%2253%22 width=%223%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22154%22 y=%2244%22 width=%2213%22 height=%2246%22 rx=%221.4%22/%3E%3Crect x=%22168%22 y=%2224%22 width=%227%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%22208%22 y=%2212%22 width=%229%22 height=%2278%22 rx=%221.4%22/%3E%3Crect x=%22210%22 y=%2221%22 width=%225%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22241%22 y=%2236%22 width=%227%22 height=%2254%22 rx=%221.4%22/%3E%3Crect x=%22243%22 y=%2245%22 width=%223%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22249%22 y=%2236%22 width=%2213%22 height=%2254%22 rx=%221.4%22/%3E%3Crect x=%22251%22 y=%2245%22 width=%229%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22263%22 y=%2224%22 width=%229%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%22265%22 y=%2233%22 width=%225%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22275%22 y=%2230%22 width=%227%22 height=%2260%22 rx=%221.4%22/%3E%3Crect x=%22284%22 y=%2236%22 width=%227%22 height=%2254%22 rx=%221.4%22/%3E%3Crect x=%220%22 y=%2290%22 width=%22300%22 height=%224%22/%3E%3Crect x=%224%22 y=%22132%22 width=%229%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%2215%22 y=%22152%22 width=%2213%22 height=%2246%22 rx=%221.4%22/%3E%3Crect x=%2217%22 y=%22161%22 width=%229%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%2251%22 y=%22126%22 width=%2211%22 height=%2272%22 rx=%221.4%22/%3E%3Crect x=%2265%22 y=%22132%22 width=%229%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%2267%22 y=%22141%22 width=%225%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%2275%22 y=%22120%22 width=%229%22 height=%2278%22 rx=%221.4%22/%3E%3Crect x=%2285%22 y=%22132%22 width=%2213%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%2287%22 y=%22141%22 width=%229%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%2299%22 y=%22138%22 width=%2216%22 height=%2260%22 rx=%221.4%22/%3E%3Crect x=%22117%22 y=%22132%22 width=%2216%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%22119%22 y=%22141%22 width=%2212%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22134%22 y=%22126%22 width=%2213%22 height=%2272%22 rx=%221.4%22/%3E%3Crect x=%22148%22 y=%22120%22 width=%229%22 height=%2278%22 rx=%221.4%22 transform=%22rotate(7 148 198)%22/%3E%3Crect x=%22150%22 y=%22129%22 width=%225%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22160%22 y=%22144%22 width=%227%22 height=%2254%22 rx=%221.4%22/%3E%3Crect x=%22182%22 y=%22138%22 width=%2213%22 height=%2260%22 rx=%221.4%22/%3E%3Crect x=%22196%22 y=%22132%22 width=%227%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%22234%22 y=%22132%22 width=%227%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%22236%22 y=%22141%22 width=%223%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22242%22 y=%22132%22 width=%227%22 height=%2266%22 rx=%221.4%22/%3E%3Crect x=%22250%22 y=%22138%22 width=%2211%22 height=%2260%22 rx=%221.4%22/%3E%3Crect x=%22252%22 y=%22147%22 width=%227%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22262%22 y=%22152%22 width=%2213%22 height=%2246%22 rx=%221.4%22/%3E%3Crect x=%22278%22 y=%22126%22 width=%227%22 height=%2272%22 rx=%221.4%22/%3E%3Crect x=%22280%22 y=%22135%22 width=%223%22 height=%221.6%22 fill=%22white%22 fill-opacity=%220%22/%3E%3Crect x=%22286%22 y=%22120%22 width=%2213%22 height=%2278%22 rx=%221.4%22/%3E%3Crect x=%220%22 y=%22198%22 width=%22300%22 height=%224%22/%3E%3C/g%3E%3C/svg%3E"); --motif-size: 300px 210px; --motif-repeat: repeat; --motif-pos: 0 0; }
+:root[data-theme="dark"] body[data-page="library"] {
+  --wash: radial-gradient(ellipse 50% 34% at 90% 0, rgb(255 190 110 / .17), transparent 72%),
+    linear-gradient(180deg, #1c1916, #15130f 70%, #110f0c);
+  --motif-op: .05; }
+
+/* The gear at the top right opens My courses, the same way the gear in Attendance opens its settings */
+[data-view="library"] .view-head { display: flex; flex-wrap: nowrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
+[data-view="library"] .view-actions { width: auto; flex: 0 1 auto; min-width: 0; justify-content: flex-end; }
+[data-view="library"] .view-actions .btn { flex: none; }
+#coursesBtn { width: 48px; height: 48px; flex: none; }
+#coursesBtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Courses: tick any, each gets a rack. Hidden until the gear is tapped. */
+.course-bar:not([hidden]) { animation: course-in .22s ease-out; }
+@keyframes course-in { from { opacity: 0; transform: translateY(-8px); } }
+.course-bar { display: grid; gap: 14px; margin-bottom: clamp(22px, 4vw, 38px); padding: clamp(16px, 2.4vw, 24px); border-radius: 24px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent); backdrop-filter: blur(6px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent); }
+.course-bar-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.course-bar-head h2 { font-size: 1.15rem; }
+.course-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.course-chip { --c: #555a84; display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; min-height: 56px; padding: 8px 18px 8px 12px; border: 1.5px solid var(--line); border-radius: 16px;
+  background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color .15s, background-color .15s, transform .15s; }
+.course-chip:hover { border-color: color-mix(in srgb, var(--c) 60%, var(--line)); }
+.course-chip:active { transform: scale(.98); }
+.course-chip[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--surface)); }
+.cc-box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; border: 1.8px solid color-mix(in srgb, var(--ink) 30%, transparent); color: var(--on, #fff); }
+.course-chip[aria-pressed="true"] .cc-box { border-color: var(--c); background: var(--c); }
+.cc-box .ico { width: 15px; height: 15px; stroke-width: 2.6; }
+.cc-text { display: grid; min-width: 0; }
+.cc-text b { font: 650 .98rem/1.25 var(--body); overflow-wrap: anywhere; }
+.cc-text small { color: var(--muted); font-size: .8rem; }
+.course-tools { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.course-tools .link-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+.course-tools .link-btn .ico { width: 16px; height: 16px; }
+
+/* One rack for each course */
+.racks { display: grid; gap: clamp(34px, 6vw, 60px); }
+.rack-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 20px; margin: 0 2px 6px; }
+.rack-title { min-width: 0; }
+.rack-title h2 { font: 700 clamp(1.45rem, 3.6vw, 2rem)/1.1 var(--display); letter-spacing: -.02em; overflow-wrap: anywhere; }
+.rack-title p { margin: 5px 0 0; color: var(--muted); font-size: .95rem; }
+.rack-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+
+/* The shelf. Every row is the same height, so the planks line up behind however many books stand on it. */
+.shelf { --bookH: 232px; --board: 30px; --oak-1: #ead1a6; --oak-2: #d3b27e; --oak-3: #a88458; --drop: rgb(70 45 20 / .2);
+  position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; column-gap: 7px; row-gap: var(--board);
+  padding: 0 clamp(10px, 2.4vw, 26px) var(--board); min-height: calc(var(--bookH) + var(--board));
+  background: linear-gradient(180deg, transparent 0 var(--bookH), var(--oak-1) var(--bookH), var(--oak-2) calc(var(--bookH) + 2px), var(--oak-3) calc(var(--bookH) + 11px),
+      #5d4326 calc(var(--bookH) + 11px), #5d4326 calc(var(--bookH) + 12px), var(--drop) calc(var(--bookH) + 12px), transparent calc(var(--bookH) + var(--board))) 0 0 / 100% calc(var(--bookH) + var(--board)) repeat-y; }
+:root[data-theme="dark"] .shelf { --oak-1: #8a6a42; --oak-2: #6d5232; --oak-3: #4d3a23; --drop: rgb(0 0 0 / .4); }
+
+.subject-card { position: relative; flex: none; display: flex; align-items: flex-end; width: var(--w, 72px); height: var(--bookH); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: center; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.book-body { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: calc(100% * var(--k, .92)); padding: 10px 5px 12px; border-radius: 4px 4px 1px 1px; color: var(--on, #fff);
+  background: linear-gradient(90deg, rgb(255 255 255 / .17), rgb(255 255 255 / .03) 12%, transparent 26%, transparent 76%, rgb(0 0 0 / .22)), color-mix(in oklab, var(--c, #555a84) 80%, #2a2530);
+  box-shadow: 0 1px 0 rgb(255 255 255 / .12) inset, 3px 0 8px -4px rgb(0 0 0 / .45); transition: transform .22s ease, box-shadow .22s ease; }
+.subject-card:hover .book-body, .subject-card:focus-visible .book-body { transform: translateY(-12px); box-shadow: 0 1px 0 rgb(255 255 255 / .12) inset, 8px 14px 16px -8px rgb(0 0 0 / .55); }
+.subject-card:active .book-body { transform: translateY(-6px); }
+.subject-card:focus-visible { outline: none; }
+.subject-card:focus-visible .book-body { outline: 3px solid var(--accent, #4a45d6); outline-offset: 3px; }
+@media (hover: none) { .subject-card:hover .book-body { transform: none; box-shadow: 0 1px 0 rgb(255 255 255 / .12) inset, 3px 0 8px -4px rgb(0 0 0 / .45); } }
+.sc-label { display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 32px; padding: 4px 6px; border-radius: 6px; background: rgb(255 255 255 / .14); font: 700 .62rem/1.1 var(--body); letter-spacing: .06em; }
+.sc-label em { font-style: normal; font-weight: 600; font-size: .58rem; letter-spacing: .03em; opacity: .85; white-space: nowrap; }
+.sc-label .ico { width: 16px; height: 16px; }
+.sc-name { flex: 1; align-self: center; min-height: 0; max-height: 100%; margin: 6px 0 10px; overflow: hidden; writing-mode: vertical-rl; font: 650 .98rem/1.3 var(--display); letter-spacing: .005em; overflow-wrap: anywhere; text-wrap: balance; }
+.sc-meta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.sc-bar { display: block; width: 62%; height: 3px; margin-bottom: 2px; border-radius: 99px; overflow: hidden; background: rgb(0 0 0 / .28); }
+.sc-bar::after { content: ""; display: block; width: calc(var(--p) * 1%); height: 100%; border-radius: inherit; background: currentColor; opacity: .9; }
+.book-mark { position: absolute; top: -8px; right: 50%; translate: 50% 0; width: 11px; height: 24px; background: #f1c15a; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); filter: drop-shadow(0 1px 1px rgb(0 0 0 / .35)); }
+/* An elective you have not picked yet */
+.subject-card.is-empty { color: var(--muted); }
+.subject-card.is-empty .book-body { background: color-mix(in srgb, var(--surface) 55%, transparent); border: 1.5px dashed color-mix(in srgb, var(--ink) 32%, transparent); box-shadow: none; color: inherit; }
+.subject-card.is-empty .sc-label { background: none; }
+.subject-card.is-empty:hover .book-body, .subject-card.is-empty:focus-visible .book-body { background: color-mix(in srgb, var(--surface) 90%, transparent); color: var(--ink); }
+
+@media (max-width: 759px) {
+  .shelf { --bookH: 226px; --board: 28px; column-gap: 5px; }
+  .sc-name { font-size: .92rem; }
+  .course-chip { flex: 1 1 100%; }
+}
+@media (min-width: 900px) {
+  .shelf { --bookH: 252px; }
+  .subject-card { width: calc(var(--w, 72px) * 1.1); }
+  .sc-name { font-size: 1.04rem; }
+}
+/* Type filter and Sort sit on one line */
+.list-tools { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.list-tools .chips { flex: 1 1 0; min-width: 0; margin-top: 0; }
+.sort { position: relative; flex: none; }
+#sortBtn { min-height: 40px; padding: 6px 16px; gap: 8px; border-radius: 999px; font-size: .92rem; }
+#sortBtn .ico { width: 18px; height: 18px; }
+#sortBtn.is-set, #sortBtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.sort-menu { position: absolute; z-index: 30; top: calc(100% + 8px); right: 0; display: grid; min-width: 210px; padding: 6px; border: 1.5px solid var(--line); border-radius: 18px;
+  background: var(--surface); box-shadow: 0 18px 40px -16px rgb(10 12 40 / .45); animation: course-in .14s ease-out; }
+.sort-menu button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px 6px 8px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-weight: 500; text-align: left; white-space: nowrap; cursor: pointer; }
+.sort-menu button:hover, .sort-menu button:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.sort-menu button[aria-checked="true"] { font-weight: 700; color: var(--accent); }
+.sort-tick { display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
+.sort-tick .ico { width: 16px; height: 16px; stroke-width: 2.6; }
+@media (max-width: 640px) { .list-tools .chips { margin-inline: 0; padding-inline: 4px; } #sortBtn { padding-inline: 14px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .book-body, .course-chip { transition: none; }
+  .course-bar:not([hidden]), .sort-menu { animation: none; }
+  .subject-card:hover .book-body, .subject-card:focus-visible .book-body { transform: none; }
+}
+

@@ -3,14 +3,13 @@
 // The cache name includes the site's address, so other GitHub Pages sites on your account are left alone
 const PREFIX = `adhyayan:${self.registration.scope}:`;
 const LEGACY = `msc-shelf:${self.registration.scope}:`; // saved copies from before the rename
-const CACHE = `${PREFIX}v19`;
+const CACHE = `${PREFIX}v26`;
 // Sounds and video clips the visitor saved for offline use. A separate name, so updating the app never wipes them.
 const MEDIA = `adhyayan-media:${self.registration.scope}`;
 const CORE = [
-  "./", "index.html", "style.css", "data.js", "core.js", "flip.js", "library.js", "companion.js", "exams.js", "notify.js", "attendance.js", "register.js", "profile.js", "app.js", "counter.js", "pwa.js",
-  "room.css", "profile.css", "attendance.css", "scenes.js", "soundlab.js", "room.js",
-  "scenes/tokyo.jpg", "scenes/nyc.jpg", "scenes/autumn.jpg", "scenes/garden.jpg", "scenes/winter.jpg",
-  "scenes/fire.jpg", "scenes/ocean.jpg", "scenes/aurora.jpg", "scenes/space.jpg",
+  "./", "index.html", "style.css", "data.js", "core.js", "flip.js", "files.js", "library.js", "companion.js", "exams.js", "attendance.js", "register.js", "profile.js", "app.js", "counter.js", "pwa.js",
+  "room.css", "profile.css", "attendance.css", "library.css", "sail.css", "sail.js", "scenes.js", "soundlab.js", "room.js",
+  "scenes/tokyo.jpg", "scenes/garden.jpg", "scenes/winter.jpg", "scenes/space.jpg",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-32.png"
 ];
 
@@ -104,7 +103,7 @@ self.addEventListener("fetch", (event) => {
 // Tapping a reminder brings the app to the front
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const target = new URL(event.notification.data?.url || "./#planner", self.registration.scope).href;
+  const target = new URL(event.notification.data?.url || "./#home", self.registration.scope).href;
   event.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const mine = open.find((c) => c.url.startsWith(self.registration.scope));

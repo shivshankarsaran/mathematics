@@ -1,4 +1,4 @@
-/* Exams: switch between them, make your own, edit their papers */
+/* Exams: make your own, import one, edit its papers */
 "use strict";
 (() => {
   const { $, el, icon, tint, toast } = App;
@@ -100,52 +100,17 @@
     };
   };
 
-  /* ---------- Switch, add or import an exam ---------- */
-  const dlg = $("examDlg");
-
-  function choose(c, added) {
-    if (c.id !== App.courseId || added) {
-      App.setCourse(c.id);
-      App.courseChanged();
-      toast(added ? `${c.name} added` : `Now studying ${c.name}`);
-    }
-    dlg.close();
-  }
-
-  async function importFile(e) {
+  /* ---------- Import an exam a friend shared ---------- */
+  App.importExamFile = async (e) => {
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
     const id = file.size < 3e6 ? App.importCourse(await file.text()) : null;
     if (!id) return toast("That isn't an exam file from this app.");
     App.setCourse(id);
-    dlg.close();
     App.courseChanged();
     toast("Exam imported");
-  }
-
-  function paintExamDialog() {
-    const mine = App.myExams();
-    const option = (c, onclick, pressed) => el("button", { type: "button", class: "option", style: colour(c), "aria-pressed": pressed, "data-fk": `exam:${c.id}`, onclick },
-      el("b", {}, c.name), el("span", {}, about(c)), el("span", {}, meta(c)));
-    $("examList").replaceChildren(...mine.map((c) => option(c, () => choose(c), String(c.id === App.courseId))));
-    const spare = App.officialCourses.filter((c) => !mine.some((m) => m.id === c.id));
-    $("examAdd").replaceChildren(
-      ...spare.map((c) => option(c, () => choose(c, true), "false")),
-      el("button", { type: "button", class: "option make", onclick: () => { dlg.close(); App.openCourseEditor(); } },
-        el("b", {}, "Make my own exam"), el("span", {}, "Add your own papers, topics, links and notes.")),
-      el("label", { class: "option make" }, el("b", {}, "Import an exam file"),
-        el("span", {}, "Open an exam a friend shared with you."),
-        el("input", { class: "sr-only", type: "file", accept: ".json,application/json", onchange: importFile })));
-  }
-
-  App.openExams = () => {
-    paintExamDialog();
-    dlg.showModal();
   };
-  $("examClose").addEventListener("click", () => dlg.close());
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
-  $("addExam").addEventListener("click", App.openExams);
 
   /* ---------- Make or edit your own exam ---------- */
   const cdlg = $("courseDlg");
@@ -155,7 +120,7 @@
   App.openCourseEditor = (id) => {
     editing = id ? App.rawCourse(id) : null;
     $("courseTitle").textContent = editing ? "Edit exam" : "Make my exam";
-    $("courseDelete").hidden = !editing || App.myExams().length < 2;
+    $("courseDelete").hidden = !editing;
     $("courseShare").hidden = !editing;
     $("courseError").textContent = "";
     editor = App.courseEditor($("courseEditor"), editing || {});
@@ -198,22 +163,5 @@
     const base = editing.name.replace(/[^\p{L}\p{N} _-]/gu, "").trim().slice(0, 40) || "exam";
     App.saveFile(`${base}.exam.json`, JSON.stringify(data, null, 2));
   });
-
-  /* ---------- "My exams" on the profile page ---------- */
-  App.paintMyExams = () => {
-    const mine = App.myExams();
-    $("myExams").replaceChildren(...mine.map((c) => el("article", { class: "exam-card", style: colour(c) },
-      el("div", { class: "exam-text" },
-        el("h3", {}, c.name, c.id === App.courseId && el("em", {}, "Open now")),
-        el("p", {}, about(c)), el("p", { class: "exam-meta" }, meta(c))),
-      el("div", { class: "exam-actions" },
-        c.id !== App.courseId && el("button", { type: "button", class: "btn btn-solid", "data-fk": `exam-open:${c.id}`, onclick: () => choose(c) }, "Open"),
-        c.mine && el("button", { type: "button", class: "btn btn-quiet", "data-fk": `exam-edit:${c.id}`, onclick: () => App.openCourseEditor(c.id) }, "Edit papers"),
-        !c.mine && mine.length > 1 && el("button", { type: "button", class: "btn btn-quiet", "data-fk": `exam-remove:${c.id}`, onclick: () => {
-          if (!window.confirm(`Remove "${c.name}" from your exams? Your progress stays saved.`)) return;
-          App.unfollow(c.id);
-          App.courseChanged();
-          toast("Removed from your exams");
-        } }, "Remove")))));
-  };
+  App.examInfo = { about, meta, colour, plural };
 })();

@@ -11,40 +11,42 @@
 
   /* ---------- What the room is made of ---------- */
   // Recorded sounds live in the sounds folder. "synth" is the drawn-by-code sound used if a file can't be loaded.
+  // group: music plays one track at a time. lp softens the top end so nothing hisses. g trims a recording that is louder than the rest.
+  // loop: where a music track repeats (every track is built so the repeat cannot be heard).
   const SOUNDS = {
-    rainWindow: { label: "Rain on glass", file: "rain_window", synth: "rain" },
-    rainRoof: { label: "Rain on a roof", file: "rain_roof", synth: "rain" },
-    rainLeaves: { label: "Rain on leaves", file: "rain_leaves", synth: "rain" },
-    thunder: { label: "Distant thunder", file: "thunder", shot: true },
-    fireCamp: { label: "Campfire", file: "fire_camp", synth: "fire" },
-    fireplace: { label: "Fireplace", file: "fireplace_indoor", synth: "fire" },
-    ocean: { label: "Ocean shore", file: "ocean_shore", synth: "waves" },
-    wind: { label: "Wind in trees", file: "wind_trees", synth: "wind" },
-    crickets: { label: "Night crickets", file: "crickets_night", synth: "crickets" },
-    birds: { label: "Morning birds", file: "birds_morning" },
-    stream: { label: "Small stream", file: "stream_small" },
-    cafe: { label: "Café murmur", file: "cafe_murmur" },
-    hum: { label: "Deep hum", synth: "hum" },
-    brown: { label: "Brown noise", synth: "brown" }
+    piano: { group: "music", label: "Soft piano", note: "Slow and gentle", file: "music_piano", loop: [.12, 80.12] },
+    lofi: { group: "music", label: "Lo-fi chords", note: "Warm, with a soft beat", file: "music_lofi", loop: [.12, 80.12] },
+    pad: { group: "music", label: "Warm pad", note: "Slow, floating chords", file: "music_pad", loop: [.12, 80.12] },
+    bowls: { group: "music", label: "Singing bowls", note: "Calm and spacious", file: "music_bowls", loop: [.12, 80.12] },
+    bansuri: { group: "music", label: "Bansuri", note: "Flute over a tanpura", file: "music_bansuri", loop: [.12, 76.92] },
+    kalimba: { group: "music", label: "Kalimba", note: "Soft plucks with an echo", file: "music_kalimba", loop: [.12, 76.92] },
+    drone: { group: "music", label: "Space drone", note: "A low, wide drone", file: "music_drone", loop: [.12, 80.12] },
+    rainWindow: { label: "Rain on glass", file: "rain_window", synth: "rain", lp: 4500, g: .9 },
+    thunder: { label: "Distant thunder", file: "thunder", shot: true, g: .7 },
+    fireplace: { label: "Fireplace", file: "fireplace_indoor", synth: "fire", lp: 3500 },
+    ocean: { label: "Ocean shore", file: "ocean_shore", synth: "waves", lp: 3000, g: .85 },
+    wind: { label: "Wind in trees", file: "wind_trees", synth: "wind", lp: 2200, g: .8 },
+    crickets: { label: "Night crickets", file: "crickets_night", synth: "crickets", lp: 3500, g: .9 },
+    birds: { label: "Morning birds", file: "birds_morning", lp: 6000, g: .55 },
+    stream: { label: "Small stream", file: "stream_small", lp: 3200, g: .7 },
+    brown: { label: "Brown noise", synth: "brown", g: .8 }
   };
+  const isMusic = (name) => SOUNDS[name]?.group === "music";
+  const MUSIC = Object.keys(SOUNDS).filter(isMusic);
+  /* Four places, each made for one kind of work. Each starts with a sound mix chosen for it. */
   const VIDEO_SCENES = [
-    { id: "tokyo", name: "Neon rain", note: "A rainy Tokyo street, from a window", accent: "#86e4ff", video: "scenes/tokyo.mp4", mix: { rainWindow: .8, thunder: .25 } },
-    { id: "nyc", name: "Skyline rain", note: "Rain over the city, lamp on", accent: "#ffc674", video: "scenes/nyc.mp4", mix: { rainRoof: .72, thunder: .3 } },
-    { id: "autumn", name: "Autumn porch", note: "A lantern on a log cabin porch", accent: "#ffb45e", video: "scenes/autumn.mp4", mix: { rainLeaves: .78, wind: .2 } },
-    { id: "garden", name: "Zen garden", note: "Cherry blossom and a koi pond", accent: "#ffb8d2", video: "scenes/garden.mp4", mix: { rainLeaves: .5, stream: .35, birds: .14 } },
-    { id: "winter", name: "Snowy cabin", note: "A quiet winter night by the lake", accent: "#bcd9ff", video: "scenes/winter.mp4", mix: { fireplace: .55, wind: .45 } }
+    { id: "tokyo", name: "Rainy window", note: "For study: lo-fi chords and rain on the glass", accent: "#86e4ff", video: "scenes/tokyo.mp4", mix: { lofi: .6, rainWindow: .4 } },
+    { id: "garden", name: "Zen garden", note: "For calm: a bansuri over a tanpura, with a stream", accent: "#ffb8d2", video: "scenes/garden.mp4", mix: { bansuri: .65, stream: .18, birds: .06 } },
+    { id: "winter", name: "Snowy cabin", note: "For reading: soft piano and a quiet fireplace", accent: "#bcd9ff", video: "scenes/winter.mp4", mix: { piano: .6, fireplace: .3, wind: .08 } }
   ];
-  const LIVE_MIX = {
-    fire: { fireCamp: .85, crickets: .3 },
-    ocean: { ocean: .85, wind: .12 },
-    aurora: { wind: .6, hum: .2 },
-    space: { hum: .75, brown: .22 }
-  };
-  const SCENES = [...VIDEO_SCENES, ...Scenes.list.map((s) => ({ ...s, note: "Drawn live on your screen", live: true, mix: LIVE_MIX[s.id] || {} }))];
+  const LIVE_SCENES = { space: { note: "For deep focus: a slow, wide drone", mix: { drone: .7 } } };
+  const LIVE = Scenes.list.filter((s) => LIVE_SCENES[s.id]).map((s) => ({ ...s, ...LIVE_SCENES[s.id], live: true }));
+  const SCENES = [VIDEO_SCENES[0], ...LIVE, ...VIDEO_SCENES.slice(1)];
   const sceneOf = (id) => SCENES.find((s) => s.id === id) || SCENES[0];
   const clipOf = (scene) => { const v = MEDIA[scene.id]?.video || scene.video; return v && !broken.has(v) ? v : null; };
 
   /* ---------- Your choices, kept on this device ---------- */
+  const ORBITS = [{ secs: 28, label: "Slow" }, { secs: 16, label: "Medium" }, { secs: 9, label: "Fast" }]; // seconds for one lap around your head
   function prefs() {
     const saved = store.get("room", {});
     const p = isObject(saved) ? saved : {};
@@ -55,6 +57,8 @@
       motion: typeof p.motion === "boolean" ? p.motion : !App.calm(),
       small: p.small === true,
       dim: unit(p.dim, .18),
+      eight: p.eight === true,
+      orbit: ORBITS.some((o) => o.secs === p.orbit) ? p.orbit : 16,
       sounds: isObject(p.sounds) ? p.sounds : {}
     };
   }
@@ -63,9 +67,15 @@
   // The sounds playing in a scene: your own mix if you changed it, otherwise the scene's usual one
   function mixFor(id) {
     const saved = prefs().sounds[id];
-    if (isObject(saved)) {
+    // a mix saved by an older version (with sounds that no longer exist) is dropped, and the scene's own mix is used
+    if (isObject(saved) && Object.keys(saved).every((name) => SOUNDS[name] || name === "own")) {
       const mix = {};
-      for (const [name, level] of Object.entries(saved)) if ((SOUNDS[name] || name === "own") && Number.isFinite(level)) mix[name] = unit(level, 0);
+      let music = false;
+      for (const [name, level] of Object.entries(saved)) {
+        if (!(SOUNDS[name] || name === "own") || !Number.isFinite(level)) continue;
+        if (isMusic(name)) { if (music) continue; music = true; } // one music track at a time
+        mix[name] = unit(level, 0);
+      }
       if (ownSound(id) || !("own" in mix)) return mix;
       delete mix.own;
       return mix;
@@ -78,8 +88,9 @@
   const Sound = (() => {
     let ctx = null, master = null, worker = null, noWorker = false, active = false, wanted = {}, own = null;
     let volume = .8, muted = false, restTimer, strikeTimer, onStrike = null;
+    let guard = null, dry = null, send = null, pan = null, spin = null, spinTimer = 0, circling = false, lap = 16;
     const buffers = new Map(), waiting = new Map(), playing = new Map(), tracks = new Map(), shots = new Set();
-    const loudness = (v) => Math.pow(v, 1.6);
+    const loudness = (v, name) => Math.pow(v, 1.6) * (SOUNDS[name]?.g ?? 1);
     function glide(param, value, seconds) {
       param.cancelScheduledValues(ctx.currentTime);
       param.setTargetAtTime(value, ctx.currentTime, seconds / 3);
@@ -95,14 +106,71 @@
         ctx = new Context();
         master = ctx.createGain();
         master.gain.value = 0;
-        const guard = ctx.createDynamicsCompressor(); // stops layered sounds from distorting
+        guard = ctx.createDynamicsCompressor(); // stops layered sounds from distorting
         guard.threshold.value = -9; guard.knee.value = 8; guard.ratio.value = 8;
-        master.connect(guard);
+        dry = ctx.createGain(); // the plain sound; 8D blends it with the circling copy
+        master.connect(dry);
+        dry.connect(guard);
         guard.connect(ctx.destination);
       }
       clearTimeout(restTimer);
       if (ctx.state !== "running") ctx.resume().catch(() => {});
       return true;
+    }
+
+    /* 8D: the sound is placed in a circle around your head, and the circle turns slowly.
+       The browser's own head model (HRTF) does the placing, so it needs headphones to work. The turning is done by two
+       oscillators inside the audio engine, so it carries on smoothly even when this tab is in the background. */
+    function circle() {
+      if (pan) return true;
+      try {
+        send = ctx.createGain();
+        send.gain.value = 0;
+        pan = ctx.createPanner();
+        pan.panningModel = "HRTF";
+        pan.distanceModel = "inverse";
+        pan.refDistance = 1; pan.maxDistance = 100; pan.rolloffFactor = 0; // same loudness all the way round
+        master.connect(send);
+        send.connect(pan);
+        pan.connect(guard);
+        if (pan.positionX) {
+          pan.positionX.value = 0; pan.positionY.value = 0; pan.positionZ.value = 0;
+          const wave = (real, imag) => ctx.createPeriodicWave(new Float32Array(real), new Float32Array(imag));
+          const sweep = (shape, size, target) => {
+            const osc = ctx.createOscillator(), gain = ctx.createGain();
+            osc.setPeriodicWave(shape);
+            osc.frequency.value = 1 / lap;
+            gain.gain.value = size;
+            osc.connect(gain);
+            gain.connect(target);
+            osc.start();
+            return osc;
+          };
+          // x follows sin, z follows -cos: one full lap per cycle, starting straight ahead
+          spin = [sweep(wave([0, 0], [0, 1]), 1, pan.positionX), sweep(wave([0, 1], [0, 0]), -1, pan.positionZ)];
+        } else { // older Safari: move it by hand
+          pan.setPosition(0, 0, -1);
+        }
+        return true;
+      } catch (error) {
+        console.warn("8D sound is not available here", error);
+        pan = null; send = null; spin = null;
+        return false;
+      }
+    }
+    function applyCircle() {
+      if (!ctx) return;
+      if (circling && circle()) {
+        send.connect(pan);
+        if (!pan.positionX && !spinTimer) spinTimer = setInterval(() => { const a = ctx.currentTime * 2 * Math.PI / lap; pan.setPosition(Math.sin(a), 0, -Math.cos(a)); }, 40);
+        spin?.forEach((osc) => glide(osc.frequency, 1 / lap, .6));
+        glide(send.gain, 1, .6);
+        glide(dry.gain, .15, .6); // a little of the plain sound stays, so music keeps its width
+      } else if (send) {
+        glide(send.gain, 0, .5);
+        glide(dry.gain, 1, .5);
+        setTimeout(() => { if (!circling) try { send.disconnect(pan); } catch { /* already apart */ } }, 700); // rest the head model while it is off
+      }
     }
 
     // Recordings are downloaded once, decoded, and kept for the rest of the visit
@@ -161,7 +229,7 @@
       }
       return buffers.get(name);
     }
-    const busy = (name, on) => $("faders").querySelector(`[data-layer="${name}"]`)?.classList.toggle("busy", on);
+    const busy = (name, on) => $("soundPanel").querySelector(`[data-layer="${name}"]`)?.classList.toggle("busy", on);
 
     // Your own recording from the media folder (plays from the file, so long ones are fine)
     function updateOwn() {
@@ -201,7 +269,7 @@
       const source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = sound;
       source.playbackRate.value = .93 + Math.random() * .14;
-      gain.gain.value = loudness(Math.min(1, level * size));
+      gain.gain.value = loudness(Math.min(1, level * size), "thunder");
       source.connect(gain);
       gain.connect(master);
       source.start(ctx.currentTime + delay);
@@ -223,7 +291,7 @@
       const level = active ? wanted[name] || 0 : 0;
       const now = playing.get(name);
       if (now) {
-        if (level > 0) return glide(now.gain.gain, loudness(level), .3);
+        if (level > 0) return glide(now.gain.gain, loudness(level, name), .3);
         playing.delete(name);
         glide(now.gain.gain, 0, .4);
         now.source.stop(ctx.currentTime + .7);
@@ -237,14 +305,23 @@
       finally { busy(name, false); }
       const latest = active ? wanted[name] || 0 : 0;
       if (!latest || playing.has(name)) return;
-      const source = ctx.createBufferSource(), gain = ctx.createGain();
+      const info = SOUNDS[name], source = ctx.createBufferSource(), gain = ctx.createGain();
       source.buffer = sound;
       source.loop = true;
       gain.gain.value = 0;
-      source.connect(gain);
+      if (info.lp) { // softens the top end of a recording
+        const soft = ctx.createBiquadFilter();
+        soft.type = "lowpass"; soft.frequency.value = info.lp; soft.Q.value = .5;
+        source.connect(soft);
+        soft.connect(gain);
+      } else source.connect(gain);
       gain.connect(master);
-      source.start(0, Math.random() * sound.duration); // a different starting point each visit
-      glide(gain.gain, loudness(latest), 1.5);
+      if (info.loop) { // a music track repeats between two points, so the join cannot be heard
+        source.loopStart = info.loop[0];
+        source.loopEnd = Math.min(info.loop[1], sound.duration);
+        source.start(0, info.loop[0] + Math.random() * (source.loopEnd - info.loop[0]));
+      } else source.start(0, Math.random() * sound.duration); // a different starting point each visit
+      glide(gain.gain, loudness(latest, name), 1.5);
       playing.set(name, { source, gain });
     }
 
@@ -261,9 +338,12 @@
         wanted = { ...mix };
         own = recording;
         applyVolume();
+        applyCircle();
         new Set([...Object.keys(wanted), ...playing.keys(), "own", "thunder"]).forEach(update);
       },
       layer(name, level) { wanted[name] = level; if (active) update(name); },
+      // 8D on or off, and how many seconds one lap takes
+      circle(on, seconds) { circling = !!on; lap = seconds || 16; applyCircle(); },
       volume(level, quiet) { volume = level; muted = quiet; applyVolume(); },
       resume() { if (active) wake(); },
       stop() {
@@ -279,6 +359,8 @@
           shots.forEach((s) => { try { s.stop(); } catch { /* already finished */ } });
           shots.clear();
           tracks.forEach((t) => t.audio.pause());
+          clearInterval(spinTimer);
+          spinTimer = 0;
           ctx.suspend().catch(() => {});
           session("auto");
         }, 600);
@@ -305,7 +387,7 @@
       },
       strike,
       set onStrike(fn) { onStrike = fn; },
-      status: () => ({ context: ctx?.state || "none", active, layers: [...playing.keys()], thunder: strikeTimer !== 0 || shots.size > 0,
+      status: () => ({ context: ctx?.state || "none", active, circling: circling && !!pan, layers: [...playing.keys()], thunder: strikeTimer !== 0 || shots.size > 0,
         volume: master?.gain.value ?? 0, loaded: [...buffers.keys()] })
     };
   })();
@@ -478,7 +560,7 @@
     const touch = room.classList.contains("touch-ui");
     const menu = room.classList.contains("menu");
     idleTimer = setTimeout(() => {
-      if (panelOpen() || tabbing || (!touch && !App.timer.running)) return wakeHud();
+      if (panelOpen() || targetOpen() || tabbing || (!touch && !App.timer.running)) return wakeHud();
       if (touch && menu) { setMenu(false); idleTimer = setTimeout(fade, 2000); return; } // the controls close first, then the button
       fade();
     }, touch ? (menu ? 5000 : 2000) : 4000);
@@ -501,6 +583,7 @@
     return [h && count(h, "hour"), (h || m) && count(m, "minute"), count(s, "second")].filter(Boolean).join(" ");
   };
   function paint(t, secs, text) {
+    ringState.t = t;
     if (!isOpen) return;
     const running = !!t.startedAt;
     flip.set(text);
@@ -519,9 +602,161 @@
     }
     const now = new Date();
     $("roomClock").textContent = `${now.getHours() % 12 || 12}:${pad(now.getMinutes())} ${now.getHours() < 12 ? "am" : "pm"}`;
+    paintLeft(secs, running);
+    drawRing();
+    ringKick();
     const today = App.timer.today();
     $("roomToday").textContent = today >= 60 ? `${App.timer.lasting(today)} studied today` : "Nothing counted yet today";
   }
+
+  /* ---------- A study target, and the ring around the clock ---------- */
+  // The ring is drawn around the clock: a faint track with a tick for every second, a bright stroke that fills as the
+  // clock counts up to your target, and a small light that goes once around in a minute, like the second hand of a real clock.
+  App.registerStore("room-target", (v) => isObject(v) && Number.isInteger(v.min) && v.min >= 0 && v.min <= 1440);
+  const targetNow = () => { const v = store.get("room-target", null); return isObject(v) && Number.isInteger(v.min) && v.min >= 0 && v.min <= 1440 ? v : null; };
+  const targetSecs = () => (targetNow()?.min || 0) * 60;
+  const targetWords = (min) => [Math.floor(min / 60) && `${Math.floor(min / 60)}h`, min % 60 && `${min % 60}m`].filter(Boolean).join(" ");
+  const PRESETS = [[30, "30 min"], [45, "45 min"], [60, "1 hour"], [90, "1½ hours"], [120, "2 hours"], [180, "3 hours"]];
+
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const svgEl = (name, attrs = {}) => { const n = document.createElementNS(SVGNS, name); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
+  const ring = { svg: $("roomRing"), path: null, prog: null, tail: null, dot: null, len: 0 };
+  const ringState = { t: null };
+  function buildRing() {
+    const chrono = $("roomChrono"), w = chrono.offsetWidth, h = chrono.offsetHeight; // layout size: not changed by the room being turned
+    if (!w || !h) return;
+    const sw = Math.max(4, Math.round(Math.min(w, h) * .016)), pad = Math.max(16, sw * 3 + 4);
+    const x = pad, y = pad, bw = w - pad * 2, bh = h - pad * 2, r = Math.max(8, Math.min(bh / 2 - 1, Math.max(26, bh * .2))), cx = x + bw / 2;
+    const d = `M${cx} ${y}H${x + bw - r}A${r} ${r} 0 0 1 ${x + bw} ${y + r}V${y + bh - r}A${r} ${r} 0 0 1 ${x + bw - r} ${y + bh}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + bh - r}V${y + r}A${r} ${r} 0 0 1 ${x + r} ${y}H${cx}`;
+    ring.svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const track = svgEl("path", { d, class: "ring-track", "stroke-width": sw });
+    ring.svg.replaceChildren(track);
+    ring.path = track;
+    ring.len = track.getTotalLength();
+    // a tick for every second, a longer one every five
+    let small = "", big = "";
+    for (let i = 0; i < 60; i++) {
+      const at = (ring.len * i) / 60, p = track.getPointAtLength(at), a = track.getPointAtLength((at + ring.len - .6) % ring.len), b = track.getPointAtLength((at + .6) % ring.len);
+      const tx = b.x - a.x, ty = b.y - a.y, k = Math.hypot(tx, ty) || 1, nx = ty / k, ny = -tx / k;
+      const from = sw / 2 + 3, to = from + (i % 5 === 0 ? 8 : 4);
+      const seg = `M${(p.x + nx * from).toFixed(1)} ${(p.y + ny * from).toFixed(1)}L${(p.x + nx * to).toFixed(1)} ${(p.y + ny * to).toFixed(1)}`;
+      if (i % 5 === 0) big += seg; else small += seg;
+    }
+    const tail = ring.len * .09;
+    ring.prog = svgEl("path", { d, class: "ring-prog", "stroke-width": sw, pathLength: 1000, "stroke-dasharray": "0 1000" });
+    ring.tail = svgEl("path", { d, class: "ring-tail", "stroke-width": sw * .8, "stroke-dasharray": `${tail} ${ring.len - tail}` });
+    ring.dot = svgEl("circle", { class: "ring-dot", r: sw * 1.5, cx: cx, cy: y });
+    ring.svg.append(svgEl("path", { d: small, class: "ring-tick", "stroke-width": 1.4 }), svgEl("path", { d: big, class: "ring-tick is-big", "stroke-width": 2 }), ring.prog, ring.tail, ring.dot);
+    ring.tailLen = tail;
+    drawRing();
+  }
+  const elapsedNow = () => { const t = ringState.t; return t ? t.elapsed + (t.startedAt ? Math.max(0, (Date.now() - t.startedAt) / 1000) : 0) : 0; };
+  function drawRing() {
+    if (!ring.len || !ring.path) return;
+    const secs = elapsedNow(), pos = ((secs % 60) / 60) * ring.len, p = ring.path.getPointAtLength(pos);
+    ring.dot.setAttribute("cx", p.x.toFixed(2));
+    ring.dot.setAttribute("cy", p.y.toFixed(2));
+    ring.tail.setAttribute("stroke-dashoffset", (ring.tailLen - pos).toFixed(2));
+    ring.tail.style.opacity = secs > 0 ? "" : "0";
+    const target = targetSecs(), frac = target ? Math.min(1, secs / target) : 0;
+    ring.prog.setAttribute("stroke-dasharray", `${(frac * 1000).toFixed(1)} 1000`);
+    ring.prog.style.opacity = frac > 0 ? "1" : "0"; // a zero-length stroke with round ends would show as a dot
+    ring.prog.classList.toggle("done", target > 0 && secs >= target);
+  }
+  let ringRaf = 0;
+  const ringLoop = () => {
+    ringRaf = 0;
+    if (!isOpen || document.hidden) return;
+    drawRing();
+    if (ringState.t?.startedAt && !App.calm()) ringRaf = requestAnimationFrame(ringLoop);
+  };
+  const ringKick = () => { if (!ringRaf && isOpen) ringRaf = requestAnimationFrame(ringLoop); };
+  if (window.ResizeObserver) new ResizeObserver(buildRing).observe($("roomChrono"));
+
+  // "1h 12m left of 2h", then "Target reached"
+  let below = null;
+  function paintLeft(secs, running) {
+    const target = targetSecs(), box = $("roomLeft");
+    let text = "", done = false;
+    if (target) {
+      done = secs >= target;
+      const left = Math.max(0, target - secs), over = secs - target;
+      text = !done ? `${App.timer.lasting(Math.ceil(left / 60) * 60)} left of ${targetWords(target / 60)}` : over < 60 ? "Target reached" : `${App.timer.lasting(over)} past your target`;
+      if (below === true && done && running) { Sound.chime(); hint("Target reached. Well done!"); }
+      below = !done;
+    } else below = null;
+    if (box.textContent !== text) box.textContent = text;
+    box.classList.toggle("done", done);
+    const btn = target ? `Target ${targetWords(target / 60)}` : "Set a target";
+    if ($("roomTargetText").textContent !== btn) $("roomTargetText").textContent = btn;
+  }
+
+  const dlg = $("roomTarget");
+  let askThen = null, askFirst = false;
+  const targetOpen = () => !dlg.hidden;
+  const minutesIn = () => (parseInt($("targetH").value || "0", 10) || 0) * 60 + (parseInt($("targetM").value || "0", 10) || 0);
+  function markPresets() {
+    const now = minutesIn();
+    $("targetPresets").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.min) === now)));
+  }
+  function askTarget({ first = false, then = null } = {}) {
+    askFirst = first;
+    askThen = then;
+    const current = targetNow()?.min || 0;
+    $("targetPresets").replaceChildren(...PRESETS.map(([min, label]) => el("button", { type: "button", "data-min": min, onclick: () => {
+      $("targetH").value = String(Math.floor(min / 60)); $("targetM").value = String(min % 60); $("targetError").textContent = ""; markPresets();
+    } }, label)));
+    $("targetH").value = current ? String(Math.floor(current / 60)) : "";
+    $("targetM").value = current ? String(current % 60) : "";
+    $("targetError").textContent = "";
+    $("targetTitle").textContent = first ? "How long will you study?" : "Change your target";
+    $("targetLead").textContent = first
+      ? "Set a target. A ring around the clock fills as you study and shows how much is left. You can change it any time."
+      : "The ring around the clock fills towards this time.";
+    $("targetSet").textContent = first && then ? "Set target and start" : "Set target";
+    $("targetNone").textContent = first ? "No target" : current ? "Remove target" : "Cancel";
+    markPresets();
+    dlg.hidden = false;
+    room.classList.add("asking");
+    clearTimeout(idleTimer);
+    ($("targetPresets").querySelector('[aria-pressed="true"]') || $("targetPresets").firstElementChild)?.focus({ preventScroll: true });
+  }
+  // minutes: a number saves it (0 means no target), null leaves things as they were
+  function closeTarget(minutes) {
+    dlg.hidden = true;
+    room.classList.remove("asking");
+    if (minutes !== null) store.set("room-target", { min: minutes });
+    else if (askFirst && !targetNow()) store.set("room-target", { min: 0 }); // a first visit that is skipped is not asked again
+    askFirst = false;
+    const after = askThen;
+    askThen = null;
+    below = null;
+    paintLeft(elapsedNow(), !!ringState.t?.startedAt);
+    drawRing();
+    after?.();
+    wakeHud();
+    if (isOpen && !room.classList.contains("touch-ui")) $("roomPlay").focus({ preventScroll: true });
+  }
+  $("targetForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const h = $("targetH").value.trim(), m = $("targetM").value.trim();
+    if ((h && !/^\d+$/.test(h)) || (m && !/^\d+$/.test(m))) return ($("targetError").textContent = "Use whole numbers for hours and minutes.");
+    const total = minutesIn();
+    if (total < 1) return ($("targetError").textContent = "Pick a time above, or choose No target.");
+    if (total > 12 * 60) return ($("targetError").textContent = "That is more than 12 hours. Try a shorter target.");
+    closeTarget(total);
+  });
+  $("targetNone").addEventListener("click", () => closeTarget(askFirst || targetNow()?.min ? 0 : null));
+  ["targetH", "targetM"].forEach((id) => $(id).addEventListener("input", () => { $("targetError").textContent = ""; markPresets(); }));
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) closeTarget(null); });
+  dlg.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const stops = [...dlg.querySelectorAll("button, input")].filter((n) => !n.disabled);
+    const first = stops[0], last = stops.at(-1);
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+  $("roomTargetBtn").addEventListener("click", () => askTarget());
 
   /* ---------- The drawer: scenes and sound ---------- */
   // A slider that still works when the room is turned on its side
@@ -554,12 +789,22 @@
     return el("div", { class: "fader-row", "data-layer": name }, el("span", { "aria-hidden": "true" }, label), bar);
   }
 
+  const moodOf = (scene) => scene.note.split(":")[0]; // "For study"
   function paintScenes() {
     const { scene, motion, dim } = prefs();
-    $("sceneTiles").replaceChildren(...SCENES.map((s) => el("button", { type: "button", class: "tile", "data-scene": s.id,
-      "aria-pressed": String(s.id === scene), onclick: () => setScene(s.id) },
-      el("img", { src: `scenes/${s.id}.jpg`, alt: "", loading: "lazy" }),
-      el("span", {}, s.name, el("small", {}, clipOf(s) ? "Video" : "Live")))));
+    $("sceneTiles").replaceChildren(...SCENES.map((s) => {
+      const heard = Object.entries(mixFor(s.id)).filter(([, level]) => level > 0).map(([name]) => labelOf(name));
+      const heardText = heard.length ? heard.slice(0, 3).join(" · ") : "Silent";
+      return el("button", { type: "button", class: "scene", "data-scene": s.id, "aria-pressed": String(s.id === scene),
+        "aria-label": `${s.name}. ${moodOf(s)}. Sound: ${heardText}`, style: `--sc:${s.accent}`, onclick: () => setScene(s.id) },
+        el("img", { src: `scenes/${s.id}.jpg`, alt: "", loading: "lazy" }),
+        el("span", { class: "scene-badge", "aria-hidden": "true" }, clipOf(s) ? "Video" : "Live"),
+        el("span", { class: "scene-check", "aria-hidden": "true" }, icon("check")),
+        el("span", { class: "scene-text", "aria-hidden": "true" },
+          el("b", {}, s.name),
+          el("em", {}, moodOf(s)),
+          el("small", {}, icon("sound"), heardText)));
+    }));
     $("motionToggle").checked = motion;
     $("dimBox").replaceChildren(fader("dim", "Dim the scene", dim / .7, (v) => { save({ dim: v * .7 }); paintDim(); }));
   }
@@ -573,8 +818,8 @@
   }
   function addLayer(name) {
     const { scene } = prefs();
-    setMix(scene, { ...mixFor(scene), [name]: .55 });
-    Sound.layer(name, .55);
+    setMix(scene, { ...mixFor(scene), [name]: .5 });
+    Sound.layer(name, .5);
     paintSound();
     $("faders").querySelector(`[data-layer="${name}"] .fader`)?.focus({ preventScroll: true });
   }
@@ -584,20 +829,46 @@
     setMix(scene, mix);
     Sound.layer(name, 0);
     paintSound();
-    ($("faders").querySelector(".fader-row:not([data-layer=master]) .fader") || $("faders").querySelector(".fader"))?.focus({ preventScroll: true });
+    ($("faders").querySelector(".fader") || $("masterBox").querySelector(".fader"))?.focus({ preventScroll: true });
+  }
+  // Music is one track at a time: choosing one fades the last one out
+  function pickMusic(name) {
+    const { scene } = prefs(), mix = mixFor(scene);
+    for (const other of Object.keys(mix)) if (isMusic(other) && other !== name) { delete mix[other]; Sound.layer(other, 0); }
+    if (name && !(name in mix)) mix[name] = .6;
+    setMix(scene, mix);
+    if (name) Sound.layer(name, mix[name]);
+    paintSound();
+    $("musicGrid").querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    if (isOpen) paintScenesSoon();
+  }
+  // the scene cards say which sound goes with each scene
+  const paintScenesSoon = () => { if (!$("scenePanel").hidden) paintScenes(); };
+  const applyEight = () => { const p = prefs(); Sound.circle(p.eight, p.orbit); };
+  function paintEight() {
+    const { eight, orbit } = prefs();
+    $("eightToggle").checked = eight;
+    $("orbitSeg").replaceChildren(...ORBITS.map((o) => el("button", { type: "button", "aria-pressed": String(o.secs === orbit), disabled: !eight,
+      onclick: () => { save({ orbit: o.secs }); applyEight(); paintEight(); } }, o.label)));
   }
   function paintSound() {
-    const p = prefs(), mix = mixFor(p.scene);
-    const rows = Object.entries(mix).map(([name, level]) => {
+    const p = prefs(), mix = mixFor(p.scene), music = Object.keys(mix).find(isMusic);
+    $("masterBox").replaceChildren(fader("master", "Volume", p.volume, (v) => { save({ volume: v, muted: false }); Sound.volume(v, false); paintMute(); }));
+    $("musicGrid").replaceChildren(
+      el("button", { type: "button", class: "music-opt", "aria-pressed": String(!music), onclick: () => pickMusic(null) }, el("b", {}, "No music"), el("small", {}, "Only ambience")),
+      ...MUSIC.map((name) => el("button", { type: "button", class: "music-opt", "data-music": name, "aria-pressed": String(name === music), onclick: () => pickMusic(name) },
+        el("b", {}, SOUNDS[name].label), el("small", {}, SOUNDS[name].note))));
+    $("musicLevel").replaceChildren(...(music ? [fader(music, "Music level", mix[music], (v) => setLayer(music, v))] : []));
+    const rows = Object.entries(mix).filter(([name]) => !isMusic(name)).map(([name, level]) => {
       const row = fader(name, labelOf(name), level, (v) => setLayer(name, v));
       row.append(el("button", { type: "button", class: "x", "aria-label": `Remove ${labelOf(name)}`, onclick: () => removeLayer(name) }, icon("close")));
       return row;
     });
-    $("faders").replaceChildren(fader("master", "Volume", p.volume, (v) => { save({ volume: v, muted: false }); Sound.volume(v, false); paintMute(); }), ...rows);
-    if (!rows.length) $("faders").append(el("p", { class: "empty" }, "Silent. Add a sound below."));
-    const free = Object.keys(SOUNDS).filter((n) => !(n in mix));
+    $("faders").replaceChildren(...rows);
+    if (!rows.length) $("faders").append(el("p", { class: "empty" }, "No ambience. Add one below."));
+    const free = Object.keys(SOUNDS).filter((n) => !isMusic(n) && !(n in mix));
     $("soundAdd").replaceChildren(...free.map((n) => el("button", { type: "button", class: "chip", onclick: () => addLayer(n) }, icon("plus"), SOUNDS[n].label)));
-    $("soundAddHead").hidden = !free.length;
+    paintEight();
   }
   function paintMute() {
     const { muted } = prefs();
@@ -644,8 +915,8 @@
     const p = prefs();
     // Sound and full screen are asked for first, while the tap still counts
     Sound.volume(p.volume, p.muted);
+    Sound.circle(p.eight, p.orbit);
     playScene();
-    $("lobbyVideo")?.pause();
     room.hidden = false;
     room.classList.add("arriving");
     room.classList.toggle("small", p.small);
@@ -671,17 +942,22 @@
     room.classList.toggle("touch-ui", touchUI());
     setMenu(false);
     fit();
-    if (start) App.timer.start();
-    else App.timer.paint();
+    below = null;
+    if (!targetNow()) askTarget({ first: true, then: () => { if (start) App.timer.start(); } }); // the clock waits until you choose
+    else if (start) App.timer.start();
+    App.timer.paint();
+    requestAnimationFrame(buildRing);
     // one frame later, so the room appears at once while the scene gets ready
     requestAnimationFrame(() => setTimeout(showScene, 0));
     stayAwake();
-    if (!room.classList.contains("touch-ui")) $("roomPlay").focus({ preventScroll: true });
+    if (!room.classList.contains("touch-ui") && !targetOpen()) $("roomPlay").focus({ preventScroll: true });
     wakeHud();
   }
   function close({ fromBack = false } = {}) {
     if (!isOpen) return;
     isOpen = false;
+    dlg.hidden = true; askThen = null; askFirst = false;
+    room.classList.remove("asking");
     App.timer.pause(); // leaving the room stops the timer, and the time so far is counted
     exitFull();
     wakeLock?.release().catch(() => {});
@@ -718,12 +994,20 @@
   $("drawerClose").addEventListener("click", () => { showPanel(null); $("roomPlay").focus({ preventScroll: true }); });
   $("roomMute").addEventListener("click", toggleMute);
   $("motionToggle").addEventListener("change", (e) => { save({ motion: e.target.checked }); showScene(); });
+  $("eightToggle").addEventListener("change", (e) => {
+    save({ eight: e.target.checked });
+    Sound.resume();
+    applyEight();
+    paintEight();
+    hint(e.target.checked ? "8D is on. Use headphones" : "8D is off");
+  });
   $("soundReset").addEventListener("click", () => {
     const p = prefs(), sounds = { ...p.sounds };
     delete sounds[p.scene];
     save({ sounds });
     playScene();
     paintSound();
+    paintScenesSoon();
   });
   $("roomChrono").addEventListener("click", () => {
     const small = !prefs().small;
@@ -732,13 +1016,14 @@
     $("roomChrono").setAttribute("aria-label", small ? "Make the timer bigger" : "Make the timer smaller");
   });
   // Tapping the scenery closes the drawer
-  room.addEventListener("click", (e) => { if (e.target.isConnected && panelOpen() && !e.target.closest(".drawer, .dock, .chrono, .room-top, .gear")) showPanel(null); }); // a button the drawer just replaced still counts as inside it
+  room.addEventListener("click", (e) => { if (e.target.isConnected && panelOpen() && !e.target.closest(".drawer, .dock, .chrono, .room-top, .gear, .target-btn, .target")) showPanel(null); }); // a button the drawer just replaced still counts as inside it
 
   document.addEventListener("keydown", (e) => {
     if (!isOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     wakeHud();
     const onControl = e.target.closest?.("button, input, [role=slider]");
     const key = e.key.toLowerCase();
+    if (targetOpen()) { if (key === "escape") { e.preventDefault(); closeTarget(null); } return; }
     if (key === "escape") {
       e.preventDefault();
       if (panelOpen()) showPanel(null);
@@ -758,7 +1043,6 @@
 
   App.timer.watch(paint);
   $("heroFocus").addEventListener("click", () => open({ start: true }));
-  $("startBtn").addEventListener("click", () => open({ start: true }));
   App.room = { open, close, setScene, mixFor, prefs, sound: Sound.status, strike: Sound.strike, scenes: SCENES, sounds: SOUNDS,
     clipOf, get isOpen() { return isOpen; } };
 })();
