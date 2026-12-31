@@ -107,7 +107,14 @@
 .att-meta { color: var(--muted); font-size: .84rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .is-c .att-info b { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: .6; }
 .is-c .att-meta { opacity: .6; }
+.att-card { container-type: inline-size; }
 .att-marks { display: grid; grid-template-columns: 1fr 1fr minmax(0, .9fr); gap: 8px; }
+/* A narrow card: Present and Absent side by side, Cancelled below */
+@container (max-width: 340px) {
+  .att-marks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mark-c { grid-column: 1 / -1; min-height: 40px; }
+  .mark { padding: 0 10px; }
+}
 .mark { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; padding: 0 16px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); font-weight: 700; font-size: .94rem; transition: background-color .15s, border-color .15s, color .15s, transform .15s; }
 .mark .ico { width: 19px; height: 19px; stroke-width: 2.6; }
 .mark-p .ico { color: var(--good); }
@@ -204,3 +211,32 @@
 .att-time { font-variant-numeric: tabular-nums; }
 .att-day h3 { font-size: 1.05rem; letter-spacing: -.01em; }
 .att-day li, .att-edit-list li { border-radius: 14px; border-left-width: 5px; }
+
+/* ---------- Kinds of class: lecture, tutorial, practical, self-study ---------- */
+.ty-lecture { --ty: #5b6cff; }
+.ty-tutorial { --ty: #0fa3a3; }
+.ty-practical { --ty: #e0881a; }
+.ty-self { --ty: #a855d6; }
+.att-type { display: inline-block; margin-right: 8px; padding: 1px 9px; border-radius: 99px; background: color-mix(in srgb, var(--ty) 17%, transparent); color: color-mix(in srgb, var(--ty) 72%, var(--ink));
+  font-style: normal; font-size: .72rem; font-weight: 700; line-height: 1.5; letter-spacing: .01em; vertical-align: 1px; }
+.att-meta, .att-room { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; }
+.type-pick span { min-width: 0; }
+.type-pick input:checked + span { background: color-mix(in srgb, var(--ty, var(--accent)) 88%, #000); border-color: transparent; color: #fff; }
+.type-pick label:has(input[value="lecture"]) { --ty: #5b6cff; }
+.type-pick label:has(input[value="tutorial"]) { --ty: #0b8f8f; }
+.type-pick label:has(input[value="practical"]) { --ty: #c26d00; }
+.type-pick label:has(input[value="self"]) { --ty: #8a3fb8; }
+
+/* each kind in a subject, with its own percentage */
+.att-kinds { display: grid; gap: 8px; margin-top: 2px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); }
+.att-kinds li { display: grid; grid-template-columns: minmax(78px, 98px) 1fr auto; align-items: center; gap: 4px 12px; min-width: 0; }
+.att-kind-name { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: .86rem; font-weight: 650; }
+.att-kind-name::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 3px; background: var(--ty); }
+.att-kind-bar { position: relative; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.att-kind-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--tone, var(--muted)); }
+.att-kind-bar u { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--ink); opacity: .65; }
+.att-kinds b { font: 750 .98rem var(--display); font-variant-numeric: tabular-nums; text-align: right; min-width: 3ch; }
+.att-kinds small { grid-column: 2 / -1; margin-top: -4px; color: var(--muted); font-size: .76rem; }
+.att-kinds .tone-good, .att-kinds .tone-warn, .att-kinds .tone-bad { color: var(--ink); }
+.att-kinds b { color: var(--tone, var(--muted)); }
+.att-kinds .tone-none { --tone: var(--muted); }

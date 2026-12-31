@@ -3,7 +3,7 @@
 // The cache name includes the site's address, so other GitHub Pages sites on your account are left alone
 const PREFIX = `adhyayan:${self.registration.scope}:`;
 const LEGACY = `msc-shelf:${self.registration.scope}:`; // saved copies from before the rename
-const CACHE = `${PREFIX}v26`;
+const CACHE = `${PREFIX}v29`;
 // Sounds and video clips the visitor saved for offline use. A separate name, so updating the app never wipes them.
 const MEDIA = `adhyayan-media:${self.registration.scope}`;
 const CORE = [

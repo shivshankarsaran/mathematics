@@ -16,7 +16,7 @@ const SITE = {
   name: "Adhyayan",
   sharedBy: "Your Name",
   college: "Your College Name",
-  author: "Shiv",   // the name in the footer: "By Shiv"
+  author: "Shiv",   // the name in the footer: it is the flame of the diya
   mainFolder: "",   // optional: link of your main Drive folder
   apiKey: "",       // optional: lists files automatically and lets Drive files be saved with the suffix below (see README)
   downloadSuffix: "-SHIv", // added to the name of every file a student saves, e.g. Notes-SHIv.pdf. "" turns it off
