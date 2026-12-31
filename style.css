@@ -724,7 +724,7 @@ button.xc-next:hover { background: color-mix(in srgb, var(--on) 21%, transparent
 .xc-next .ico { width: 18px; height: 18px; opacity: .8; }
 .xc-next .xc-link { min-height: 36px; padding: 0 4px; border: 0; background: none; color: inherit; font: 700 .86rem var(--body); text-decoration: underline; text-underline-offset: 3px; }
 
-.xc-back { transform: rotateY(180deg); color: var(--ink); background: linear-gradient(170deg, #fffaf0, #ffecc7); }
+.xc-back { transform: rotateY(180deg); color: var(--ink); background: linear-gradient(170deg, #fffaf0, #ffecc7); cursor: pointer; }
 .xc-back .xc-top { padding: 18px 16px 14px 24px; background: linear-gradient(158deg, var(--c1), var(--c2)); color: var(--on); }
 .xc-list { flex: 1 1 auto; min-height: 0; display: grid; align-content: start; gap: 8px; margin: 0; padding: 14px 16px 8px; overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 .xc-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 6px 10px 6px 6px; border-radius: 16px; background: rgb(255 255 255 / .78); box-shadow: inset 0 0 0 1px rgb(21 23 74 / .08); }
@@ -775,11 +775,18 @@ button.xc-next:hover { background: color-mix(in srgb, var(--on) 21%, transparent
 .foot-by-wrap { order: 1; display: grid; justify-items: center; }
 .foot-brand { order: 2; display: grid; justify-items: center; gap: 6px; }
 .foot-visits { order: 3; }
-.foot-diya { width: 96px; height: auto; margin-bottom: -2px; overflow: visible; }
-.foot-flame { transform-origin: 60px 50px; animation: flicker 3.2s ease-in-out infinite; }
+.foot-diya { display: block; width: 96px; height: auto; overflow: visible; }
+.foot-ember { animation: ember 2.4s ease-in-out infinite alternate; }
+@keyframes ember { from { opacity: .75; } to { opacity: 1; } }
 @keyframes flicker { 0%, 100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.04, .97) rotate(-1.6deg); } 60% { transform: scale(.97, 1.04) rotate(1.4deg); } }
-.foot-by { font: 750 clamp(2.9rem, 7vw, 4.2rem)/1 var(--display); letter-spacing: -.03em; }
-.foot-by span { margin-right: .1em; font-size: .4em; font-weight: 600; letter-spacing: .02em; color: #ffd98a; }
+/* The name is the flame: it stands on the wick, lit from the base to a warm tip, and sways like a flame */
+.foot-by { position: relative; margin: 0 0 -.26em; font: 800 clamp(2.9rem, 7vw, 4.2rem)/1 var(--display); letter-spacing: -.03em; }
+.foot-by::before { content: ""; position: absolute; left: 50%; bottom: -8%; width: 190%; height: 210%; translate: -50% 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(ellipse 42% 50% at 50% 66%, rgb(255 176 70 / .5), rgb(255 140 40 / .18) 55%, transparent 74%); animation: glow-flick 3.2s ease-in-out infinite; }
+.foot-by b { display: inline-block; padding: .05em .06em 0; transform-origin: 50% 100%;
+  background: linear-gradient(0deg, #fff7d6 4%, #ffe27a 34%, #ffb43a 66%, #ff7a1c 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 7px rgb(255 178 70 / .75)) drop-shadow(0 0 22px rgb(255 130 30 / .45)); animation: flicker 3.2s ease-in-out infinite; }
+@keyframes glow-flick { 0%, 100% { opacity: .95; scale: 1; } 40% { opacity: .75; scale: .96 1.04; } 70% { opacity: 1; scale: 1.03 .97; } }
 .foot-orn { position: relative; display: block; width: min(230px, 64vw); height: 14px; margin-top: 12px;
   background: linear-gradient(90deg, transparent, rgb(246 183 60 / .85) 30%, rgb(246 183 60 / .85) 41%, transparent 41% 59%, rgb(246 183 60 / .85) 59% 70%, transparent) center / 100% 1px no-repeat; }
 .foot-orn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; translate: -50% -50%; rotate: 45deg; border: 1.5px solid #f6b73c; background: #1c1d60; }
@@ -828,9 +835,9 @@ button.xc-next:hover { background: color-mix(in srgb, var(--on) 21%, transparent
   .foot-card { padding-bottom: 0; border-radius: 28px; }
   .foot-toran { height: 30px; background: var(--toran) repeat-x center top / 48px 35px; }
   .foot-main { grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: start; gap: 18px; padding: 2px 0 16px; text-align: left; }
-  .foot-by-wrap { order: 0; justify-self: center; display: flex; align-items: center; gap: 12px; }
-  .foot-diya { width: 52px; margin: 0; }
-  .foot-by { font-size: 2rem; }
+  .foot-by-wrap { order: 0; justify-self: center; display: grid; justify-items: center; }
+  .foot-diya { width: 64px; margin: 0; }
+  .foot-by { font-size: 2.3rem; }
   .foot-orn { display: none; }
   .foot-brand { order: -1; justify-items: start; gap: 2px; }
   .foot-word { width: 104px; }
@@ -846,13 +853,25 @@ button.xc-next:hover { background: color-mix(in srgb, var(--on) 21%, transparent
 }
 @media (min-width: 1100px) { .foot-line { display: block; } }
 
+/* Home on a tall screen: the footer stretches to fill what is left under the cards, so there is no empty band */
+@media (min-width: 760px) {
+  body[data-page="home"] .page > main { flex: 0 0 auto; }
+  body[data-page="home"] .footer { flex: 1 1 auto; display: flex; min-height: 0; }
+  body[data-page="home"] .foot-card { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 118px; }
+  body[data-page="home"] .foot-toran { flex: none; }
+  body[data-page="home"] .foot-main { flex: 1 1 auto; width: 100%; align-content: center; padding-block: 8px 20px; }
+  body[data-page="home"] .foot-by { font-size: clamp(2.3rem, 7vh, 4rem); }
+  body[data-page="home"] .foot-diya { width: clamp(64px, 13vh, 118px); }
+  body[data-page="home"] .foot-word { width: clamp(104px, 18vh, 170px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .xc-in { transition: none; transform: none !important; transform-style: flat; }
   .xc-back { transform: none; opacity: 0; }
   .xcard[data-flipped="true"] .xc-front { opacity: 0; }
   .xcard[data-flipped="true"] .xc-back { opacity: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .fb-pulse, .foot-flame, .footer .visits span::before, .star-dot, .comet, .cloud { animation: none; } .first-load .xc-digit { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fb-pulse, .foot-by b, .foot-by::before, .foot-ember, .footer .visits span::before, .star-dot, .comet, .cloud { animation: none; } .first-load .xc-digit { animation: none; } }
 
 /* Home backdrop: a warm dawn glow over a dotted notebook page */
 body[data-page="home"] { --wash: radial-gradient(ellipse 62% 40% at 0% 0%, color-mix(in srgb, #f6b73c calc(var(--wash-k) * 1.2), transparent), transparent 72%), radial-gradient(ellipse 56% 46% at 100% 6%, color-mix(in srgb, #7b6bff calc(var(--wash-k) * .8), transparent), transparent 72%);

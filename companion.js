@@ -143,7 +143,7 @@
       : String(next.days).split("").map((d) => el("span", { class: "xc-digit" }, el("b", {}, d)));
     const unit = next.days === 0 ? "All the best!" : next.days === 1 ? "day left" : "days left";
 
-    const front = el("section", { class: "xc-face xc-front", "aria-label": "Next exam", style: tint(next.info) },
+    const front = el("section", { class: "xc-face xc-front", "aria-label": "Next exam", style: `--c:${next.info?.color || "#555a84"}` }, // only the dot colour: the card keeps its own text colour
       el("i", { class: "xc-slot", "aria-hidden": "true" }),
       el("div", { class: "xc-top" },
         mark(), el("b", {}, "Exam countdown"),
@@ -184,6 +184,8 @@
       el("ul", { class: "xc-list", "aria-label": "Coming exams" }, ...rows),
       el("div", { class: "xc-foot" }, el("span", {}, "Dates you add stay on this device"),
         el("button", { type: "button", class: "xc-add", "data-fk": "exam-add", onclick: open }, icon("plus"), "Add a date")));
+    // Tap anywhere on the back (not on a button or link) to turn it over again
+    back.addEventListener("click", (e) => { if (!e.target.closest("a, button")) turnCard(false); });
     card.replaceChildren(el("div", { class: "xc-in" }, front, back));
     syncFaces(card);
   }

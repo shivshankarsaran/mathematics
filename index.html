@@ -100,7 +100,13 @@
                     <circle cx="70" cy="70" r="63" fill="none" stroke="#fff" stroke-opacity=".55"/>
                     <circle class="fb-pulse" cx="70" cy="70" r="35" fill="none" stroke="#1a1c5c" stroke-opacity=".7" stroke-width="2"/>
                     <circle cx="70" cy="70" r="35" fill="url(#fbDisc)"/>
-                    <path d="M62 56 87 70 62 84Z" fill="#ffd978" stroke="#ffd978" stroke-width="3" stroke-linejoin="round"/>
+                    <g class="fb-person" fill="#ffd978" transform="translate(70 71) scale(1.08) translate(-70 -71)">
+                      <circle cx="70" cy="51.5" r="11.5" fill="none" stroke="#ffd978" stroke-opacity=".3" stroke-width="1.6"/>
+                      <circle cx="70" cy="52" r="5.6"/>
+                      <path d="M70 59.8c-5.8 0-9.4 2.7-10.1 7.6l-2 12.2 5.5 2.1 3.2-8.6.4 9.4h6l.4-9.4 3.2 8.6 5.5-2.1-2-12.2c-.7-4.9-4.3-7.6-10.1-7.6z"/>
+                      <path d="M46 86.2c0-2.4 2-3.9 4.8-3.9 5.7 0 11.6 1.4 19.2 5.1 7.6-3.7 13.5-5.1 19.2-5.1 2.8 0 4.8 1.5 4.8 3.9 0 3-3.2 5.2-8.3 6-6.1.9-11.4.2-15.7-2.2-4.3 2.4-9.6 3.1-15.7 2.2-5.1-.8-8.3-3-8.3-6z"/>
+                      <circle cx="55.5" cy="82.6" r="2.7"/><circle cx="84.5" cy="82.6" r="2.7"/>
+                    </g>
                     <circle cx="17" cy="70" r="2.2" fill="#8a4b00" fill-opacity=".7"/><circle cx="123" cy="70" r="2.2" fill="#8a4b00" fill-opacity=".7"/>
                     <text><textPath href="#fbTop" startOffset="50%" text-anchor="middle">FOCUS</textPath></text>
                     <text><textPath href="#fbBottom" startOffset="50%" text-anchor="middle">ROOM</textPath></text>
@@ -226,19 +232,17 @@
               <p class="foot-line">Made with care for every student who studies late into the night.</p>
             </div>
             <div class="foot-by-wrap">
-              <svg class="foot-diya" viewBox="0 0 120 90" aria-hidden="true" focusable="false">
+              <p class="foot-by"><b id="footerBy">Shiv</b></p>
+              <svg class="foot-diya" viewBox="0 40 120 48" aria-hidden="true" focusable="false">
                 <defs>
-                  <radialGradient id="fdGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd98a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient>
-                  <linearGradient id="fdFlame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a1c"/><stop offset=".6" stop-color="#ffd24a"/><stop offset="1" stop-color="#fff4c4"/></linearGradient>
                   <linearGradient id="fdClay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6a636"/><stop offset="1" stop-color="#9a5614"/></linearGradient>
                 </defs>
-                <circle cx="60" cy="34" r="36" fill="url(#fdGlow)"/>
-                <g class="foot-flame"><path d="M60 7C66 18 74 24 74 36C74 45 68 50 60 50C52 50 46 45 46 36C46 24 54 18 60 7Z" fill="url(#fdFlame)"/><path d="M60 28C63 33 66 36 66 41C66 45 63 47 60 47C57 47 54 45 54 41C54 36 57 33 60 28Z" fill="#fffbe6" opacity=".92"/></g>
                 <path d="M14 54C34 51 86 51 106 54C106 73 85 85 60 85C35 85 14 73 14 54Z" fill="url(#fdClay)"/>
                 <path d="M14 54C34 59 86 59 106 54" fill="none" stroke="#ffe3a0" stroke-opacity=".65" stroke-width="2"/>
                 <path d="M42 68C52 73 68 73 78 68" fill="none" stroke="#ffe3a0" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+                <path d="M60 44V53" stroke="#3b1a0a" stroke-width="3.4" stroke-linecap="round"/>
+                <circle class="foot-ember" cx="60" cy="43.5" r="2.8" fill="#ffb347"/>
               </svg>
-              <p class="foot-by"><span>By</span> <b id="footerBy">Shiv</b></p>
               <i class="foot-orn" aria-hidden="true"></i>
             </div>
             <div class="foot-visits">
@@ -300,6 +304,13 @@
       <div class="dlg-head"><h2 id="periodTitle">Add a class</h2><button type="button" class="icon-btn small" id="periodClose" aria-label="Close"><span data-icon="close"></span></button></div>
       <label class="field">Subject <select name="subject" id="periodSubject"></select></label>
       <label class="field" id="periodNameBox" hidden>Name <input name="title" maxlength="60" placeholder="e.g. Lab, Seminar, Tutorial" autocomplete="off"></label>
+      <fieldset class="days-pick type-pick" id="periodType">
+        <legend>Kind of class</legend>
+        <label><input type="radio" name="type" value="lecture" checked><span>Lecture</span></label>
+        <label><input type="radio" name="type" value="tutorial"><span>Tutorial</span></label>
+        <label><input type="radio" name="type" value="practical"><span>Practical</span></label>
+        <label><input type="radio" name="type" value="self"><span>Self-study</span></label>
+      </fieldset>
       <div class="form-row time-row">
         <label>From <input type="time" name="start" required></label>
         <label>To (optional) <input type="time" name="end"></label>
@@ -353,22 +364,18 @@
     <form id="resForm" novalidate>
       <div class="dlg-head"><h2 id="resTitle">Add a resource</h2><button type="button" class="icon-btn small" id="resClose" aria-label="Close"><span data-icon="close"></span></button></div>
       <input type="hidden" name="id">
-      <div class="segmented" id="resKind" role="group" aria-label="Kind of resource">
-        <button type="button" data-kind="pdf" aria-pressed="true" id="resKindPdf">Upload PDF</button>
-        <button type="button" data-kind="link" aria-pressed="false">Add link</button>
-      </div>
       <label class="field">Paper <select name="subject" id="resSubject"></select></label>
-      <label class="field">Title (optional) <input name="title" maxlength="120" placeholder="e.g. Lecture 3, Chapter 2 summary" autocomplete="off"></label>
+      <label class="field">Type <select name="type" id="resType"></select></label>
+      <label class="field">Title (optional) <input name="title" maxlength="120" placeholder="Leave empty to use the file or website name" autocomplete="off"></label>
       <label class="field" id="resLinkBox">Link <input name="link" type="url" inputmode="url" maxlength="1000" placeholder="Google Drive, YouTube or any web page" autocomplete="off"></label>
-      <label class="field" id="resNoteBox" hidden>Your note <textarea name="note" rows="7" maxlength="20000" placeholder="Write or paste what you want to remember"></textarea></label>
-      <div class="field" id="resPdfBox" hidden>
+      <div class="field" id="resPdfBox">
         <label for="resPdf">PDF files</label>
         <input id="resPdf" type="file" name="pdf" accept="application/pdf,.pdf" multiple>
         <ul class="pdf-picked" id="resPdfList" aria-live="polite"></ul>
         <p class="note">Saved on this device only, up to 100 MB each. They are not part of backups or shared links.</p>
       </div>
-      <label class="field">Type <input name="type" maxlength="30" list="resTypes" placeholder="e.g. Notes, Videos, Practice" autocomplete="off"></label>
-      <datalist id="resTypes"></datalist>
+      <label class="field" id="resNoteBox">Note (optional) <textarea name="note" rows="4" maxlength="20000" placeholder="Write or paste what you want to remember"></textarea></label>
+      <p class="note" id="resHint">Fill in any of these: a link, PDFs, a note. Each one is saved to the paper above. With more than one, each keeps its own name.</p>
       <p class="error" id="resError" role="alert"></p>
       <div class="form-row dlg-foot">
         <button type="button" class="btn btn-quiet" id="resCancel">Cancel</button>

@@ -7,22 +7,8 @@
   const missing = () => toast("No link added yet. Paste it in data.js.");
   const subjectHref = (id) => `#subject=${encodeURIComponent(id)}`;
 
-  /* ---------- The topic you are on right now, one per paper ---------- */
-  const readTopics = () => { const v = store.get("current-topic", {}); return App.isObject(v) ? v : {}; };
-  const currentTopic = (s) => { const t = readTopics()[s?.id]; return App.isObject(t) && App.isText(t.title) && t.title ? t : null; };
-  function setCurrentTopic(s, title) {
-    const clean = String(title).replace(/\s+/g, " ").trim().slice(0, 80);
-    if (!clean) return false;
-    store.set("current-topic", { ...readTopics(), [s.id]: { title: clean, at: Date.now() } });
-    return true;
-  }
-  function clearCurrentTopic(s) { store.set("current-topic", Object.fromEntries(Object.entries(readTopics()).filter(([id]) => id !== s.id))); }
+  // Older versions let students mark "the topic I am on now". That option is gone, but the saved key is still accepted in backups.
   App.registerStore("current-topic", (v) => App.isObject(v) && Object.values(v).every((t) => App.isObject(t) && App.isText(t.title)));
-  const since = (at) => {
-    const days = Math.floor((Date.now() - at) / 86400000);
-    return !Number.isFinite(days) || days <= 0 ? "since today" : days === 1 ? "since yesterday" : `for ${days} days`;
-  };
-  let choosing = false; // the topic chooser is open while you change the current topic
 
   /* ---------- Preview window ---------- */
   // The link someone else can open: a page of this app that shows one file, with no profile needed
@@ -175,35 +161,32 @@
   }
   $("coursesBtn").addEventListener("click", () => { coursesOpen = !coursesOpen; App.render(); });
 
-  // A small book for each paper. An elective you have not picked yet is an empty slot.
-  const spineHeight = (id) => (0.86 + ([...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 13) / 100).toFixed(2);
-  // The spine is as wide as the lines the title needs when it runs down it (about 13 letters to a line)
-  const spineWidth = (name) => {
-    let lines = 1, run = 0;
-    for (const word of name.split(/\s+/)) {
-      const long = Math.floor((word.length - 1) / 13);
-      if (run && run + 1 + word.length > 13) { lines++; run = word.length % 13 || 13; } else run = run ? run + 1 + word.length : word.length;
-      lines += long;
-    }
-    return Math.max(62, Math.min(112, 26 + lines * 20));
-  };
-  const slotBook = (cls, key, label, name, meta, attrs, onclick) => el("button", { type: "button", class: `subject-card ${cls}`, "data-fk": key, style: `--w:72px;--k:.9`, ...attrs, onclick },
-    el("span", { class: "book-body" }, el("span", { class: "sc-label" }, ...label), el("b", { class: "sc-name" }, name), el("span", { class: "sc-meta" }, meta)));
+  // A card for each paper. An elective you have not picked yet is an empty slot.
+  // An empty slot: an elective not chosen yet, or "Add a paper"
+  const slotBook = (cls, key, label, name, meta, attrs, onclick) => el("button", { type: "button", class: `subject-card ${cls}`, "data-fk": key, ...attrs, onclick },
+    el("span", { class: "book-body" },
+      el("span", { class: "sc-top" }, el("span", { class: "sc-label" }, ...label)),
+      el("b", { class: "sc-name" }, name),
+      el("span", { class: "sc-meta" }, meta)));
 
   function renderBook(c, sem, { slot, label, subject: s }) {
     if (!s) {
       return slotBook("is-empty", `subj:${c.id}:${sem}:${slot}`, [icon("plus"), slot], `Choose your ${slot}`, "Pick the elective you are studying",
         { "aria-label": `Choose ${slot} for ${App.termLabelIn(c.id, sem)}` }, () => App.openPicker(sem, slot, undefined, c.id));
     }
-    const p = App.progressOf(s), n = fileCount(s), topic = currentTopic(s);
+    const p = App.progressOf(s), n = fileCount(s);
+    const pct = Math.round(p.ratio * 100);
     const meta = [`${n} ${n === 1 ? "file" : "files"}`, p.total ? `${p.count} of ${p.total} ${s.mine ? "topics" : "units"} done` : ""].filter(Boolean).join(", ");
-    return el("a", { class: "subject-card", href: subjectHref(s.id), style: `${tint(s)};--w:${spineWidth(s.name)}px;--k:${spineHeight(s.id)}`, "data-fk": `subj:${s.id}`, title: `${s.name}. ${meta}${topic ? `. Now studying ${topic.title}` : ""}` },
+    return el("a", { class: "subject-card", href: subjectHref(s.id), style: `${tint(s)};--p:${pct}`, "data-fk": `subj:${s.id}`, title: `${s.name}. ${meta}` },
       el("span", { class: "book-body" },
-        topic && el("span", { class: "book-mark", "aria-hidden": "true" }),
-        el("span", { class: "sc-label" }, label, s.code && el("em", {}, s.code)),
+        el("span", { class: "sc-top" },
+          el("span", { class: "sc-label" }, label, s.code && el("em", {}, s.code)),
+          p.total > 0
+            ? el("span", { class: "sc-ring", role: "img", "aria-label": `${pct} percent done` }, el("b", {}, String(pct)))
+            : el("span", { class: "sc-go", "aria-hidden": "true" }, icon("right"))),
         el("b", { class: "sc-name" }, s.name),
-        p.total > 0 && el("i", { class: "sc-bar", style: `--p:${Math.round(p.ratio * 100)}`, "aria-hidden": "true" }),
-        el("span", { class: "sc-meta" }, meta, topic && `. Now studying ${topic.title}`)));
+        el("span", { class: "sc-meta" }, meta),
+        p.total > 0 && el("i", { class: "sc-bar", "aria-hidden": "true" })));
   }
 
   function renderRack(c) {
@@ -232,57 +215,20 @@
       : [empty("No courses ticked", "Open My courses with the gear at the top and tick the courses you study. Each one gets its own rack.", "Choose courses", () => { coursesOpen = true; App.render(); })]));
   }
 
+  // A soft light follows the pointer across a paper's card
+  if (window.matchMedia?.("(hover: hover)").matches) {
+    $("subjectGrid").addEventListener("pointermove", (e) => {
+      const card = e.target.closest?.(".subject-card");
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${Math.round(e.clientX - box.left)}px`);
+      card.style.setProperty("--my", `${Math.round(e.clientY - box.top)}px`);
+    });
+  }
+
   function ring(ratio, label) {
     return el("div", { class: "ring", style: `--p:${Math.round(ratio * 100)}`, role: "img", "aria-label": label },
       el("span", {}, `${Math.round(ratio * 100)}%`));
-  }
-
-  // "Add topic": the topic you are on right now. Pick it from the syllabus or type your own.
-  function chooseTopic(s, title) {
-    if (!setCurrentTopic(s, title)) return false;
-    const clean = currentTopic(s).title;
-    // On a paper you made yourself, a new topic joins its topic list too
-    if (s.mine && !s.units.includes(clean)) App.addUnit(s.id, clean);
-    choosing = false;
-    App.render();
-    toast(`Now studying ${clean}`);
-    return true;
-  }
-
-  function nowCard(s) {
-    const topic = currentTopic(s);
-    if (!topic && !choosing) return null;
-    const p = App.progressOf(s);
-    const ideas = [...s.units.filter((u) => !p.done.includes(u)), ...s.units.filter((u) => p.done.includes(u))].filter((u) => u !== topic?.title).slice(0, 12);
-    const finish = () => {
-      const unit = s.units.find((u) => u === topic.title);
-      const added = unit && !p.done.includes(unit) ? App.toggleUnit(s, unit) : false;
-      clearCurrentTopic(s);
-      choosing = false;
-      App.render();
-      toast(`Finished ${topic.title}`);
-      if (added && App.progressOf(s).ratio === 1) toast(`${s.name} ${s.mine ? "topics" : "syllabus"} complete`);
-    };
-    return el("section", { class: `now${topic ? " has-topic" : ""}`, "aria-labelledby": "nowTitle" },
-      el("div", { class: "now-head" }, el("span", { class: "now-mark", "aria-hidden": "true" }), el("h3", { id: "nowTitle" }, topic ? "Now studying" : "Add a topic")),
-      topic && el("div", { class: "now-topic" },
-        el("p", { class: "now-title" }, topic.title),
-        el("p", { class: "now-since" }, `You have been on this ${since(topic.at)}.`),
-        el("div", { class: "now-actions" },
-          el("button", { type: "button", class: "btn", "data-fk": "now-done", onclick: finish }, icon("check"), "Finished it"),
-          el("button", { type: "button", class: "btn", "data-fk": "now-clear", onclick: () => { clearCurrentTopic(s); choosing = false; App.render(); toast("Topic removed"); } }, "Remove"))),
-      choosing && el("div", { class: "now-pick" },
-        !topic && el("p", { class: "now-empty" }, s.units.length ? "Tap a topic from the syllabus, or type your own. It stays on the book, so you can pick up where you left off." : "Type the topic you are on right now. It stays on the book, so you can pick up where you left off."),
-        ideas.length > 0 && el("div", { class: "now-chips", role: "group", "aria-label": "Topics" }, ideas.map((u) =>
-          el("button", { type: "button", class: "now-chip", "data-fk": `now:${u}`, onclick: () => chooseTopic(s, u) }, u))),
-        el("form", { class: "now-form", onsubmit: (e) => {
-          e.preventDefault();
-          const input = e.currentTarget.elements.topic;
-          if (!chooseTopic(s, input.value)) input.focus();
-        } },
-          el("input", { name: "topic", maxlength: "80", placeholder: "Type a topic", "aria-label": "Topic you are studying", autocomplete: "off", "data-fk": "now-new", enterkeyhint: "done" }),
-          el("button", { class: "btn" }, icon("plus"), "Set as current"),
-          el("button", { type: "button", class: "btn", "data-fk": "now-cancel", onclick: () => { choosing = false; App.render(); document.querySelector('[data-fk="add-topic"]')?.focus(); } }, "Cancel"))));
   }
 
   function renderSubjectPanel() {
@@ -309,14 +255,7 @@
               toast(`${s.name} is now your ${free}`);
             } }, `Make it my ${free}`))),
         el("div", { class: "actions" },
-          el("button", { type: "button", class: "btn", "data-fk": "add-res", onclick: () => openResourceForm({ subject: s }) }, icon("plus"), "Add resource"),
-          // A paper you made has its own "Add a topic" box below, so the button would only repeat it
-          !s.mine && el("button", { type: "button", class: "btn", "data-fk": "add-topic", onclick: () => {
-            choosing = true;
-            App.render();
-            document.querySelector('[data-fk="now-new"]')?.focus();
-          } }, icon("plus"), "Add topic"))),
-      nowCard(s),
+          el("button", { type: "button", class: "btn", "data-fk": "add-res", onclick: () => openResourceForm({ subject: s }) }, icon("plus"), "Add resource"))),
       el("p", { class: "units-title" }, s.mine
         ? (p.total ? `Topics: ${p.count} of ${p.total} done. Tap a topic when you finish it.` : "Add the topics you want to cover. Tap one when you finish it.")
         : `Syllabus: ${p.count} of ${p.total} units done. Tap a unit when you finish it.`),
@@ -474,25 +413,26 @@
   /* ---------- Add your own resources: links, videos and notes ---------- */
   const resDlg = $("resDlg");
   const resForm = $("resForm");
-  let resKind = "link";
+  // The only kinds of resource: the same four kinds of class as in the timetable
+  const RES_TYPES = ["Lecture", "Tutorial", "Practical", "Self-study"];
+  let resKind = "add"; // add (link, PDFs and a note in one go), or the one thing being edited: link, note, pdfedit
 
-  // link, note, pdf (add a PDF) or pdfedit (rename one you saved)
   function setKind(kind) {
     resKind = kind;
-    $("resKind").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
-    $("resLinkBox").hidden = kind !== "link";
-    $("resNoteBox").hidden = kind !== "note";
-    $("resPdfBox").hidden = kind !== "pdf";
-    resForm.elements.title.placeholder = kind === "pdf" ? "Leave empty to use each file's name" : kind === "link" ? "Leave empty to use the website's name" : "e.g. Lecture 3, Chapter 2 summary";
+    const adding = kind === "add";
+    $("resLinkBox").hidden = !(adding || kind === "link");
+    $("resPdfBox").hidden = !(adding && App.files.supported);
+    $("resNoteBox").hidden = !(adding || kind === "note");
+    $("resHint").hidden = !adding;
+    resForm.elements.title.placeholder = adding ? "Leave empty to use the file or website name" : "e.g. Lecture 3, Chapter 2 summary";
   }
   $("resPdf").addEventListener("change", () => {
     $("resPdfList").replaceChildren(...[...$("resPdf").files].map((file) => el("li", {}, el("b", {}, file.name), ` ${App.files.readable(file.size)}`)));
     $("resError").textContent = "";
   });
-  $("resKind").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setKind(b.dataset.kind); });
 
   // item: edit this one. subject: add to this paper.
-  function openResourceForm({ item, subject, kind } = {}) {
+  function openResourceForm({ item, subject } = {}) {
     const papers = App.mySubjects();
     if (item && !papers.includes(item.subject)) papers.push(item.subject);
     if (!papers.length) return toast("Choose your electives first, then add your resources.");
@@ -500,10 +440,8 @@
     resForm.reset();
     $("resError").textContent = "";
     $("resTitle").textContent = item ? "Edit resource" : "Add a resource";
-    $("resKind").hidden = !!item;
-    $("resKindPdf").hidden = !App.files.supported;
     $("resPdfList").replaceChildren();
-    setKind(item ? (item.pdf ? "pdfedit" : item.note || !item.link ? "note" : "link") : kind === "link" || !App.files.supported ? "link" : "pdf");
+    setKind(item ? (item.pdf ? "pdfedit" : item.note || !item.link ? "note" : "link") : "add");
     const several = App.myExams().length > 1;
     $("resSubject").replaceChildren(...papers.map((s) => new Option(several ? `${s.name} (${App.courseById(s.course)?.name})` : s.name, s.id)));
     f.id.value = item?.id || "";
@@ -511,11 +449,12 @@
     f.title.value = item?.title || "";
     f.link.value = item?.link || "";
     f.note.value = item?.note || "";
-    f.type.value = item?.type || "";
-    const types = new Set(["Notes", "Videos", "Practice questions", "Question papers", "Summary", "Formulas", ...App.items.filter((x) => App.isMine(x.subject)).map((x) => x.type)]);
-    $("resTypes").replaceChildren(...[...types].sort().map((t) => el("option", { value: t })));
+    // Four choices. A resource saved earlier with another type keeps it until you change it.
+    const kinds = item?.type && !RES_TYPES.includes(item.type) ? [item.type, ...RES_TYPES] : RES_TYPES;
+    $("resType").replaceChildren(...kinds.map((t) => new Option(t, t)));
+    f.type.value = item?.type || RES_TYPES[0];
     resDlg.showModal();
-    (item ? f.title : resKind === "link" ? f.link : resKind === "pdf" ? $("resPdf") : f.title).focus();
+    (item ? f.title : f.link).focus();
   }
 
   const WHY = {
@@ -527,70 +466,90 @@
     storage: () => "Your browser could not save the file. Check that saving is allowed. Private windows often block it."
   };
 
-  // Saves each chosen PDF in this device's file storage
-  async function savePdfs(entry, f, error) {
+  // Saves each chosen PDF in this device's file storage. Returns how many were saved and why the others were not.
+  async function savePdfs(entry, title) {
     const files = [...$("resPdf").files];
-    if (!files.length) return error("Choose a PDF first.", $("resPdf"));
-    const button = $("resSave");
-    const label = button.lastChild.textContent;
-    button.disabled = true;
-    button.lastChild.textContent = "Saving";
     const done = [], failed = [];
     for (const file of files) {
-      const result = await App.files.add(entry.subject, file, { title: files.length === 1 ? f.title.value.trim() : "", type: entry.type });
+      const result = await App.files.add(entry.subject, file, { title, type: entry.type });
       (result.ok ? done : failed).push([file, result]);
       if (!result.ok && ["space", "full", "storage"].includes(result.why)) break;
     }
-    button.disabled = false;
-    button.lastChild.textContent = label;
-    const problem = failed.length ? WHY[failed[0][1].why](failed[0][0].name) : "";
-    if (!done.length) return error(problem, $("resPdf"));
-    resDlg.close();
-    state.type = "all";
-    toast(`Added ${done.length === 1 ? "1 PDF" : `${done.length} PDFs`} to ${byId.get(entry.subject).name}${failed.length ? `. ${failed.length} not saved.` : ""}`);
-    if (failed.length) setTimeout(() => toast(problem), 2600);
-    const where = subjectHref(entry.subject).slice(1);
-    if (location.hash.slice(1) === where) App.render();
-    else location.hash = where;
+    return { saved: done.length, failed: failed.length, problem: failed.length ? WHY[failed[0][1].why](failed[0][0].name) : "" };
   }
 
-  resForm.addEventListener("submit", (e) => {
+  resForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = resForm.elements;
     const error = (text, field) => { $("resError").textContent = text; field.focus(); };
+    const done = () => {
+      resDlg.close();
+      // Show it straight away: its paper, with no filters hiding it
+      state.type = "all";
+      const where = subjectHref(f.subject.value).slice(1);
+      if (location.hash.slice(1) === where) App.render();
+      else location.hash = where;
+    };
+    const type = f.type.value;
+
+    // Editing one thing
     if (resKind === "pdfedit") {
-      App.updatePdf(f.id.value, { title: f.title.value, type: f.type.value });
+      App.updatePdf(f.id.value, { title: f.title.value, type });
       resDlg.close();
       App.render();
       return void toast("Saved");
     }
-    if (resKind === "pdf") return void savePdfs({ subject: f.subject.value, type: f.type.value.trim() }, f, error);
     let link = f.link.value.trim();
-    let title = f.title.value.trim();
     const note = f.note.value.trim();
-    const entry = { id: f.id.value || undefined, subject: f.subject.value, type: f.type.value.trim() };
-    if (resKind === "link") {
-      if (!link) return error("Paste a link first.", f.link);
+    const title = f.title.value.trim();
+    const files = resKind === "add" && App.files.supported ? [...$("resPdf").files] : [];
+    if (resKind === "link" && !link) return error("Paste a link first.", f.link);
+    if (resKind === "note" && !note) return error("Write something in your note first.", f.note);
+    if (resKind === "add" && !link && !note && !files.length) return error("Add a link, choose a PDF or write a note first.", f.link);
+    // Check the link before anything is saved
+    let drive = null;
+    if (link) {
       if (!/^[a-z][a-z0-9+.-]*:/i.test(link)) link = `https://${link}`;
-      const drive = App.parseDrive(link);
-      if (!drive) return error("That doesn't look like a web link. It should start with https://", f.link);
-      title ||= drive.kind === "video" ? "Video" : new URL(link).hostname.replace(/^www\./, "");
-      entry.type ||= drive.kind === "video" ? "Videos" : "";
-      Object.assign(entry, { link, title });
-    } else {
-      if (!note) return error("Write something in your note first.", f.note);
-      Object.assign(entry, { note, title: title || note.split("\n")[0].slice(0, 60) });
+      drive = /\s/.test(link) ? null : App.parseDrive(link);
+      const host = (() => { try { return new URL(link).hostname; } catch { return ""; } })();
+      if (!drive || !(host.includes(".") || host === "localhost")) return error("That doesn't look like a web link. It should start with https://", f.link);
     }
-    const saved = App.saveResource(entry);
-    if (!saved.ok && saved.why === "full") return error(`You can keep up to ${App.LIMITS.resources} resources. Delete a few first.`, f.title);
-    if (!saved.ok) toast("Your browser could not save this. Check that saving is allowed.");
-    resDlg.close();
-    // Show it straight away: its paper, with no filters hiding it
-    state.type = "all";
-    const where = subjectHref(entry.subject).slice(1);
-    toast(entry.id ? "Saved" : `Added to ${byId.get(entry.subject).name}`);
-    if (location.hash.slice(1) === where) App.render();
-    else location.hash = where;
+    const count = (link ? 1 : 0) + (note ? 1 : 0) + files.length;
+    const own = count === 1 ? title : ""; // one title cannot name several things
+    const paper = byId.get(f.subject.value).name;
+    const made = [];
+    const save = (entry) => { const r = App.saveResource(entry); if (r.ok) made.push(entry); return r; };
+    const id = f.id.value || undefined;
+
+    if (link) {
+      const r = save({ id, subject: f.subject.value, type, link, title: own || (drive.kind === "video" ? "Video" : new URL(link).hostname.replace(/^www\./, "")) });
+      if (!r.ok && r.why === "full") return error(`You can keep up to ${App.LIMITS.resources} resources. Delete a few first.`, f.title);
+      if (!r.ok) return void toast("Your browser could not save this. Check that saving is allowed.");
+    }
+    if (note) {
+      const r = save({ id: link ? undefined : id, subject: f.subject.value, type, note, title: own || note.split("\n")[0].slice(0, 60) });
+      if (!r.ok && r.why === "full") return error(`You can keep up to ${App.LIMITS.resources} resources. Delete a few first.`, f.title);
+      if (!r.ok) return void toast("Your browser could not save this. Check that saving is allowed.");
+    }
+    let pdfs = { saved: 0, failed: 0, problem: "" };
+    if (files.length) {
+      const button = $("resSave");
+      const label = button.lastChild.textContent;
+      button.disabled = true;
+      button.lastChild.textContent = "Saving";
+      pdfs = await savePdfs({ subject: f.subject.value, type }, own);
+      button.disabled = false;
+      button.lastChild.textContent = label;
+      if (!pdfs.saved && !made.length) return error(pdfs.problem, $("resPdf"));
+    }
+    const parts = [];
+    const links = made.filter((m) => m.link).length, notes = made.filter((m) => m.note).length;
+    if (links) parts.push(links === 1 ? "1 link" : `${links} links`);
+    if (pdfs.saved) parts.push(pdfs.saved === 1 ? "1 PDF" : `${pdfs.saved} PDFs`);
+    if (notes) parts.push(notes === 1 ? "1 note" : `${notes} notes`);
+    done();
+    toast(id ? "Saved" : `Added ${parts.join(", ")} to ${paper}${pdfs.failed ? `. ${pdfs.failed} not saved.` : ""}`);
+    if (pdfs.failed) setTimeout(() => toast(pdfs.problem), 2600);
   });
   $("resClose").addEventListener("click", () => resDlg.close());
   $("resCancel").addEventListener("click", () => resDlg.close());
@@ -608,7 +567,7 @@
     if (state.subject) location.hash = "library"; else App.render();
   });
   App.library = {
-    openFile, openShared, showPdf, currentTopic,
+    openFile, openShared, showPdf,
     reset() { Object.assign(state, { type: "all" }); },
     setSubject(id) {
       coursesOpen = false; // the My courses panel starts tucked away every time the Library is opened

@@ -3,13 +3,17 @@
 (() => {
   const { $, el, icon, store, byId, tint, dateKey, parseDate, minutes, clock, isTime, isDay, toast, DAYS, FULL_DAYS } = App;
   const MARKS = [["p", "Present"], ["a", "Absent"], ["c", "Cancelled"]];
+  // The four kinds of class. A class with no type is a lecture, so older schedules keep working.
+  const TYPES = [["lecture", "Lecture"], ["tutorial", "Tutorial"], ["practical", "Practical"], ["self", "Self-study"]];
+  const TYPE_CODES = TYPES.map(([code]) => code);
+  const typeName = (code) => TYPES.find(([c]) => c === code)?.[1] || "Lecture";
   const LIMIT = { week: 300, days: 1000, marks: 2000 };
   const FIRST = "2000-01-01", LAST = "2100-12-31"; // the dates the pickers allow
   const uid = () => `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
   /* ---------- What is saved ---------- */
   const isPeriod = (p) => App.isObject(p) && App.isText(p.id) && isTime(p.start) && (!p.end || isTime(p.end)) &&
-    App.isText(p.subject ?? "") && App.isText(p.title ?? "") && App.isText(p.room ?? "");
+    App.isText(p.subject ?? "") && App.isText(p.title ?? "") && App.isText(p.room ?? "") && (p.type === undefined || TYPE_CODES.includes(p.type));
   const isSlot = (p) => isPeriod(p) && DAYS.includes(p.day);
   const checks = {
     // The weekly schedule: one entry per class per weekday
@@ -17,9 +21,9 @@
     // A day that differs from the schedule: its own list of classes, or a holiday
     "att-days": (v) => App.isObject(v) && Object.keys(v).length <= LIMIT.days && Object.entries(v).every(([k, d]) => isDay(k) && App.isObject(d) &&
       (d.off === undefined || typeof d.off === "boolean") && Array.isArray(d.periods ?? []) && (d.periods ?? []).length <= 40 && (d.periods ?? []).every(isPeriod)),
-    // Marks by date, then by class: p present, a absent, c cancelled. The subject is copied in, so history survives schedule changes.
+    // Marks by date, then by class: p present, a absent, c cancelled. The subject and the kind of class (y) are copied in, so history survives schedule changes.
     "att-marks": (v) => App.isObject(v) && Object.keys(v).length <= LIMIT.marks && Object.entries(v).every(([k, day]) => isDay(k) && App.isObject(day) &&
-      Object.values(day).every((m) => App.isObject(m) && ["p", "a", "c"].includes(m.s) && App.isText(m.k) && App.isText(m.n) && App.isText(m.t ?? ""))),
+      Object.values(day).every((m) => App.isObject(m) && ["p", "a", "c"].includes(m.s) && App.isText(m.k) && App.isText(m.n) && App.isText(m.t ?? "") && (m.y === undefined || TYPE_CODES.includes(m.y)))),
     "att-goal": (v) => Number.isFinite(v) && v >= 1 && v <= 99,
     // The days the session runs. Attendance counts only inside them. The end is optional.
     "att-session": (v) => App.isObject(v) && [v.start, v.end].every((d) => d === undefined || d === "" || (isDay(d) && d >= FIRST && d <= LAST)) &&
@@ -43,7 +47,9 @@
   const nameOf = (p) => byId.get(p.subject)?.name || p.title || "Class";
   const keyOf = (p) => (byId.has(p.subject) ? p.subject : `~${(p.title || "class").trim().toLowerCase()}`);
   const timeText = (p) => `${clock(p.start)}${p.end ? ` to ${clock(p.end)}` : ""}`;
-  const clean = ({ id, start, end, subject, title, room }) => ({ id, start, end: end || "", subject: subject || "", title: title || "", room: room || "" });
+  const typeOf = (p) => (TYPE_CODES.includes(p.type) ? p.type : "lecture");
+  const clean = ({ id, start, end, subject, title, room, type }) => ({ id, start, end: end || "", subject: subject || "", title: title || "", room: room || "", type: TYPE_CODES.includes(type) ? type : "lecture" });
+  const markOf = (p, status) => ({ s: status, k: keyOf(p), n: nameOf(p), t: p.start, y: typeOf(p) });
   const sorted = (list) => [...list].sort((a, b) => minutes(a.start) - minutes(b.start) || nameOf(a).localeCompare(nameOf(b)));
   const weekFor = (key) => sorted(week().filter((p) => p.day === DAYS[parseDate(key).getDay()]).map(clean));
   const isOff = (key) => !!days()[key]?.off;
@@ -68,14 +74,14 @@
     const all = { ...marks() };
     const day = { ...all[key] };
     if (!status || day[p.id]?.s === status) delete day[p.id];
-    else day[p.id] = { s: status, k: keyOf(p), n: nameOf(p), t: p.start };
+    else day[p.id] = markOf(p, status);
     if (Object.keys(day).length) all[key] = day; else delete all[key];
     write("att-marks", all);
   }
   function markAll(key, status) {
     const all = { ...marks() };
     const day = {};
-    if (status) periodsOn(key).forEach((p) => { day[p.id] = { s: status, k: keyOf(p), n: nameOf(p), t: p.start }; });
+    if (status) periodsOn(key).forEach((p) => { day[p.id] = markOf(p, status); });
     if (Object.keys(day).length) all[key] = day; else delete all[key];
     write("att-marks", all);
   }
@@ -129,19 +135,25 @@
       head: `Attend the next ${plural(need, "class", "classes")}`, text: `You are at ${fmt(pct)}% and need ${target}%. Attend ${need === 1 ? "it" : `all ${need}`} to get back.` };
   }
 
-  // Counts per subject. Cancelled classes are listed but not counted.
+  // Counts per subject, and inside each subject per kind of class. Cancelled classes are listed but not counted.
+  const zero = () => ({ present: 0, absent: 0, cancelled: 0 });
   function tally() {
     const [from, to] = bounds();
     const rows = new Map();
+    const rowFor = (k, n) => rows.get(k) || rows.set(k, { k, name: byId.get(k)?.name || n, subject: byId.get(k), ...zero(), kinds: {} }).get(k);
     for (const [date, day] of Object.entries(marks())) {
       if (date < from || date > to) continue;
       for (const m of Object.values(day)) {
-        const row = rows.get(m.k) || { k: m.k, name: byId.get(m.k)?.name || m.n, subject: byId.get(m.k), present: 0, absent: 0, cancelled: 0 };
-        row[m.s === "p" ? "present" : m.s === "a" ? "absent" : "cancelled"]++;
-        rows.set(m.k, row);
+        const row = rowFor(m.k, m.n);
+        const field = m.s === "p" ? "present" : m.s === "a" ? "absent" : "cancelled";
+        row[field]++;
+        (row.kinds[m.y || "lecture"] ||= zero())[field]++;
       }
     }
-    const list = [...rows.values()].map((r) => ({ ...r, held: r.present + r.absent }));
+    // A kind your timetable gives a subject shows up even before its first class is marked
+    for (const p of week()) { const r = rows.get(keyOf(p)); if (r) r.kinds[typeOf(p)] ||= zero(); }
+    const list = [...rows.values()].map((r) => ({ ...r, held: r.present + r.absent,
+      types: TYPE_CODES.filter((c) => r.kinds[c]).map((code) => ({ code, name: typeName(code), ...r.kinds[code], held: r.kinds[code].present + r.kinds[code].absent })) }));
     const all = list.reduce((t, r) => ({ present: t.present + r.present, absent: t.absent + r.absent, cancelled: t.cancelled + r.cancelled }), { present: 0, absent: 0, cancelled: 0 });
     const lowFirst = (a, b) => (a.held ? (a.present / a.held) : 2) - (b.held ? (b.present / b.held) : 2) || a.name.localeCompare(b.name);
     return { list: list.sort(lowFirst), all: { ...all, held: all.present + all.absent } };
@@ -317,7 +329,8 @@
       return el("li", { class: `att-row${status ? ` is-${status}` : ""}`, style: tint(subject) },
         el("div", { class: "att-when" }, el("b", {}, hm), el("span", {}, ap)),
         el("div", { class: "att-card" },
-          el("div", { class: "att-info" }, el("b", {}, nameOf(p)), el("span", { class: "att-meta" }, `${timeText(p)}${p.room ? ` \u00b7 ${p.room}` : ""}`)),
+          el("div", { class: "att-info" }, el("b", {}, nameOf(p)),
+            el("span", { class: "att-meta" }, el("i", { class: `att-type ty-${typeOf(p)}` }, typeName(typeOf(p))), `${timeText(p)}${p.room ? ` \u00b7 ${p.room}` : ""}`)),
           el("div", { class: "att-marks", role: "group", "aria-label": `Attendance for ${nameOf(p)}` },
             choice("p", "Present", "check"), choice("a", "Absent", "close"),
             choice("c", "Cancelled", null, { "aria-label": `Class cancelled: ${nameOf(p)}` }))));
@@ -350,8 +363,24 @@
             el("i", { style: `width:${Math.min(100, pct)}%` }), el("u", { style: `left:${target}%` })),
           el("div", { class: "att-subject-foot" },
             el("span", { class: "att-small" }, `${r.present} of ${r.held} attended${r.cancelled ? `, ${r.cancelled} cancelled` : ""}`),
-            el("span", { class: "att-chip" }, r.held ? s.short : "No classes yet")));
+            el("span", { class: "att-chip" }, r.held ? s.short : "No classes yet")),
+          kindList(r, target));
       })) : note("Mark a class and its subject shows up here, with how many you can still miss."));
+  }
+
+  // Each kind of class the subject has, with its own percentage. Hidden while a subject is lectures only.
+  function kindList(r, target) {
+    if (!r.types.length || (r.types.length === 1 && r.types[0].code === "lecture")) return null;
+    return el("ul", { class: "att-kinds", "aria-label": `${r.name} by kind of class` }, r.types.map((t) => {
+      const pct = t.held ? (t.present * 100) / t.held : 0;
+      const tone = t.held ? standing(t.present, t.held, target).tone : "none";
+      return el("li", { class: `ty-${t.code} tone-${tone}`, "data-fk": `kind:${r.k}:${t.code}`,
+        "aria-label": t.held ? `${t.name}: ${fmt(pct)} percent, attended ${t.present} of ${t.held}` : `${t.name}: no classes marked yet` },
+        el("span", { class: "att-kind-name" }, t.name),
+        el("span", { class: "att-kind-bar", "aria-hidden": "true" }, el("i", { style: `width:${Math.min(100, pct)}%` }), el("u", { style: `left:${target}%` })),
+        el("b", {}, t.held ? `${Math.round(pct)}%` : "none"),
+        el("small", {}, t.held ? `${t.present} of ${t.held}` : "not yet"));
+    }));
   }
 
   function footerRow() {
@@ -367,10 +396,10 @@
 
   const csv = (cells) => cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",");
   function downloadLog() {
-    const rows = [csv(["Date", "Start", "Subject", "Status"])];
+    const rows = [csv(["Date", "Start", "Subject", "Type", "Status"])];
     for (const [date, day] of Object.entries(marks()).filter(([date]) => inSession(date)).sort(([a], [b]) => a.localeCompare(b))) {
       for (const m of Object.values(day).sort((a, b) => (a.t || "").localeCompare(b.t || ""))) {
-        rows.push(csv([date, m.t || "", byId.get(m.k)?.name || m.n, MARKS.find(([c]) => c === m.s)[1]]));
+        rows.push(csv([date, m.t || "", byId.get(m.k)?.name || m.n, typeName(m.y), MARKS.find(([c]) => c === m.s)[1]]));
       }
     }
     if (rows.length === 1) return toast("Mark some classes first.");
@@ -399,7 +428,7 @@
   function markRest(key, status) {
     const all = { ...marks() };
     const day = { ...all[key] };
-    periodsOn(key).filter((p) => !day[p.id]).forEach((p) => { day[p.id] = { s: status, k: keyOf(p), n: nameOf(p), t: p.start }; });
+    periodsOn(key).filter((p) => !day[p.id]).forEach((p) => { day[p.id] = markOf(p, status); });
     all[key] = day;
     write("att-marks", all);
   }
@@ -409,7 +438,7 @@
     const wanted = [0, 1, 2, 3, 4, 5, 6].flatMap((d) => App.classesOn(d)).filter((c) => c.day && isTime(c.time));
     const have = week();
     const fresh = wanted.filter((c) => !have.some((p) => p.day === c.day && p.start === c.time && p.subject === c.subject))
-      .map((c) => ({ id: uid(), day: c.day, start: c.time, end: isTime(c.end || "") ? c.end : "", subject: c.subject || "", title: byId.get(c.subject)?.name || c.title || "", room: c.room || "" }));
+      .map((c) => ({ id: uid(), day: c.day, start: c.time, end: isTime(c.end || "") ? c.end : "", subject: c.subject || "", title: byId.get(c.subject)?.name || c.title || "", room: c.room || "", type: "lecture" }));
     if (!fresh.length) return toast("Your class timetable is already in your schedule.");
     if (have.length + fresh.length > LIMIT.week) return toast("That would be more classes than the schedule can hold.");
     freeze();
@@ -457,7 +486,8 @@
       const slots = sorted(list.filter((p) => p.day === d).map((p) => ({ ...clean(p), day: p.day })));
       return el("article", { class: "att-day" }, el("h3", {}, FULL_DAYS[DAYS.indexOf(d)]),
         slots.length ? el("ul", {}, slots.map((p) => el("li", { style: tint(byId.get(p.subject)) },
-          el("div", {}, el("span", { class: "att-time" }, timeText(p)), el("b", {}, nameOf(p)), p.room && el("span", { class: "att-room" }, p.room)),
+          el("div", {}, el("span", { class: "att-time" }, timeText(p)), el("b", {}, nameOf(p)),
+            el("span", { class: "att-room" }, el("i", { class: `att-type ty-${typeOf(p)}` }, typeName(typeOf(p))), p.room || "")),
           el("div", { class: "att-actions" },
             el("button", { type: "button", class: "icon-btn small", "aria-label": `Edit ${nameOf(p)} on ${d}`, "data-fk": `slot-edit:${p.id}`, onclick: () => openPeriodForm({ mode: "week", period: p }) }, icon("edit")),
             el("button", { type: "button", class: "icon-btn small", "aria-label": `Remove ${nameOf(p)} on ${d}`, "data-fk": `slot-del:${p.id}`, onclick: () => {
@@ -505,6 +535,7 @@
     f.start.value = period?.start || "";
     f.end.value = period?.end || "";
     f.room.value = period?.room || "";
+    f.type.value = period ? typeOf(period) : "lecture";
     $("periodDays").hidden = mode !== "week";
     form.querySelectorAll('input[name="days"]').forEach((box) => { box.checked = period ? box.value === period.day : false; });
     syncName();
@@ -525,7 +556,7 @@
     if (f.end.value && minutes(f.end.value) <= minutes(f.start.value)) return fail("The end time must come after the start time.", f.end);
     const chosen = [...form.querySelectorAll('input[name="days"]:checked')].map((b) => b.value);
     if (after.mode === "week" && !chosen.length) return fail("Pick at least one day.", form.querySelector('input[name="days"]'));
-    const one = { start: f.start.value, end: f.end.value, room: f.room.value.trim(),
+    const one = { start: f.start.value, end: f.end.value, room: f.room.value.trim(), type: TYPE_CODES.includes(f.type.value) ? f.type.value : "lecture",
       subject: custom ? "" : pick, title: custom ? f.title.value.trim() : byId.get(pick)?.name || "" };
 
     if (after.mode === "day") {
